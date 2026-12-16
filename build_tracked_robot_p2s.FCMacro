@@ -1,15 +1,16 @@
 # -*- coding: utf-8 -*-
 """
-Modular Tracked Utility Robot - Full Parametric Assembly for Bambu Lab P2S (256x256x256 mm)
-All printable parts are segmented to fit <= 250x250x250 mm.
+Industrial Modular Tracked UGV - Parametric Assembly for Bambu Lab P2S (256x256x256 mm)
+All printable parts are segmented and verified to fit <= 250x250x250 mm.
 
 Coordinate system:
   X: Forward (+X = front, -X = rear)
   Y: Left/Right (+Y = left, -Y = right)
-  Z: Up (Z = 0 is bottom of main hull frame, Ground = -85 mm)
+  Z: Up (Z = 0 is bottom of main hull frame, Ground = -90 mm)
 """
 
 import math
+import time
 import FreeCAD as App
 import Part
 
@@ -21,12 +22,13 @@ DOC_NAME = "TrackedRobot_P2S"
 P2S_MAX = 256.0
 PRINT_SAFE_MAX = 250.0
 
-# Hull / Frame (split into 3 sections along X, each 180 mm <= 250 mm)
-HULL_SEC_LEN = 180.0       # 3 x 180 = 540 mm total hull length (-270 .. +270)
+# Hull / Frame (3 sections along X)
+HULL_SEC_LEN = 180.0       # 3 x 180 = 540 mm nominal (-270 .. +270)
 HULL_WIDTH = 240.0         # Y: -120 .. +120
-HULL_HEIGHT = 160.0        # Z: 0 .. 160
-HULL_WALL = 6.0            # Wall thickness (PETG/ASA)
+HULL_HEIGHT = 165.0        # Z: 0 .. 165
+HULL_WALL = 6.0
 HULL_FLOOR = 6.0
+HULL_BEVEL = 18.0          # Upper hull edge chamfer
 
 # 2040 Aluminum Extrusion Rails
 ALU_W = 20.0
@@ -34,42 +36,73 @@ ALU_H = 40.0
 ALU_LEN = 560.0            # X: -280 .. +280
 ALU_Y = 105.0              # Y: +/- 105
 
-# Drivetrain & Tracks
-TRACK_Y = 185.0            # Track centerline Y: +/- 185
-TRACK_W = 85.0             # Track link width
-SPROCKET_R = 80.0          # Rear drive sprocket pitch radius (OD ~160)
+# Track Pitch & Drivetrain Geometry
+TRACK_PITCH = 42.0         # P = 42 mm
+SPROCKET_TEETH = 12        # N = 12
+SPROCKET_R_P = (TRACK_PITCH * SPROCKET_TEETH) / (2.0 * math.pi)  # 80.214 mm
 SPROCKET_X = -230.0
-SPROCKET_Z = 5.0
+SPROCKET_Z = 15.0
 
-IDLER_R = 75.0             # Front idler wheel radius (OD ~150)
-IDLER_X = 230.0
-IDLER_Z = 5.0
+IDLER_R = 68.0             # Front idler tread radius (flange 76)
+IDLER_X = 272.0
+IDLER_Z = 28.0
 
-ROAD_WHEEL_R = 45.0        # Road wheel radius (OD 90, bottom at Z = -40 - 45 = -85)
-ROAD_WHEEL_Z = -40.0
-ROAD_WHEEL_XS = [-135.0, -45.0, 45.0, 135.0]
-RETURN_ROLLER_R = 25.0
-RETURN_ROLLER_Z = 65.0
-RETURN_ROLLER_XS = [-100.0, 100.0]
+ROAD_WHEEL_R = 45.0        # Road wheel radius (bottom at Z = -45 - 45 = -90)
+ROAD_WHEEL_Z = -45.0
+ROAD_WHEEL_XS = [-145.0, -50.0, 50.0, 145.0]
 
-# Hoverboard BLDC Motors (6.5" hub motor used as inboard belt-drive motor)
+RETURN_ROLLER_R = 24.0
+RETURN_ROLLER_Z = 68.0
+RETURN_ROLLER_XS = [-105.0, 105.0]
+
+TRACK_Y = 188.0            # Track centerline Y: +/- 188
+TRACK_W = 86.0             # Track link width
+
+# Hoverboard BLDC Motors (6.5" hub motor)
 MOTOR_R = 82.5             # OD 165 mm
 MOTOR_W = 54.0
-MOTOR_X = -145.0
-MOTOR_Y = 75.0             # Mounted inside rear hull / side bay
-MOTOR_Z = 75.0
+MOTOR_X = -135.0
+MOTOR_Y = 65.0
+MOTOR_Z = 84.0
+
+# HTD 5M Pulleys (16T -> 48T, 1:3 reduction)
+HTD_PITCH = 5.0
+PULLEY_MOTOR_T = 16
+PULLEY_SPROCKET_T = 48
+PULLEY_MOTOR_R = (HTD_PITCH * PULLEY_MOTOR_T) / (2.0 * math.pi)        # 12.73 mm
+PULLEY_SPROCKET_R = (HTD_PITCH * PULLEY_SPROCKET_T) / (2.0 * math.pi)  # 38.20 mm
+PULLEY_Y = 139.0
 
 # Battery: 24V (8S) 30Ah LiFePO4
 BAT_L = 220.0
 BAT_W = 165.0
 BAT_H = 125.0
 
-# 360 Camera Mast & 4-Camera Pod
-MAST_X = -40.0
-MAST_Z_BASE = 166.0
-MAST_H = 210.0             # Pod centered around Z = 380
-CAM_POD_R = 65.0
-CAM_POD_H = 58.0
+# 360 Camera Mast & Octagonal Armored Pod
+MAST_X = -35.0
+MAST_Z_BASE = 178.0
+MAST_H = 200.0
+CAM_POD_R = 66.0
+CAM_POD_H = 60.0
+
+# Fastener, Heat-Set Insert & Bearing Pocket Standards (mm)
+HOLE_M3 = 3.4
+HOLE_M4 = 4.5
+HOLE_M5 = 5.5
+HOLE_M6 = 6.6
+HOLE_M8 = 8.6
+PIN_8MM = 8.2
+PIN_10MM = 10.2
+INS_M3_D = 4.0
+INS_M3_DEPTH = 6.0
+INS_M4_D = 5.6
+INS_M4_DEPTH = 9.5
+BRG_608_D = 22.15
+BRG_608_DEPTH = 7.5
+SHAFT_15_D = 15.1
+
+OVERSIZE_PARTS = []
+
 
 # ==============================================================================
 # HELPER FUNCTIONS
@@ -94,9 +127,10 @@ def add_part(doc, group, name, shape, color=(0.7, 0.7, 0.7), transparency=0, pri
         obj.ViewObject.Transparency = transparency
     if printable:
         bb = shape.BoundBox
-        dims = sorted([bb.XLength, bb.YLength, bb.ZLength])
         fits = (bb.XLength <= PRINT_SAFE_MAX and bb.YLength <= PRINT_SAFE_MAX and bb.ZLength <= PRINT_SAFE_MAX)
         status = "OK" if fits else "OVERSIZE!"
+        if not fits:
+            OVERSIZE_PARTS.append((name, bb.XLength, bb.YLength, bb.ZLength))
         App.Console.PrintMessage(
             f"[P2S Check] {name}: {bb.XLength:.1f} x {bb.YLength:.1f} x {bb.ZLength:.1f} mm -> {status}\n"
         )
@@ -108,7 +142,6 @@ def make_box_centered_xy(lx, ly, lz, cx=0.0, cy=0.0, z0=0.0):
 
 
 def make_cyl_y(r, length, cx=0.0, cy=0.0, cz=0.0):
-    """Cylinder aligned along Y axis, centered at (cx, cy, cz)."""
     return Part.makeCylinder(
         r, length,
         App.Vector(cx, cy - length / 2.0, cz),
@@ -117,7 +150,6 @@ def make_cyl_y(r, length, cx=0.0, cy=0.0, cz=0.0):
 
 
 def make_cyl_x(r, length, cx=0.0, cy=0.0, cz=0.0):
-    """Cylinder aligned along X axis, centered at (cx, cy, cz)."""
     return Part.makeCylinder(
         r, length,
         App.Vector(cx - length / 2.0, cy, cz),
@@ -125,307 +157,937 @@ def make_cyl_x(r, length, cx=0.0, cy=0.0, cz=0.0):
     )
 
 
+def make_cyl_z(r, length, cx=0.0, cy=0.0, z0=0.0):
+    return Part.makeCylinder(r, length, App.Vector(cx, cy, z0), App.Vector(0, 0, 1))
+
+
+def extrude_yz_profile(pts_yz, x0, length):
+    """Extrude a closed 2D (y, z) polygon along +X starting at x0."""
+    vecs = [App.Vector(x0, y, z) for (y, z) in pts_yz]
+    vecs.append(vecs[0])
+    wire = Part.makePolygon(vecs)
+    face = Part.Face(wire)
+    return face.extrude(App.Vector(length, 0, 0))
+
+
+def extrude_xz_profile(pts_xz, y0, width):
+    """Extrude a closed 2D (x, z) polygon along +Y starting at y0."""
+    vecs = [App.Vector(x, y0, z) for (x, z) in pts_xz]
+    vecs.append(vecs[0])
+    wire = Part.makePolygon(vecs)
+    face = Part.Face(wire)
+    return face.extrude(App.Vector(0, width, 0))
+
+
+def extrude_xy_profile(pts_xy, z0, height):
+    """Extrude a closed 2D (x, y) polygon along +Z starting at z0."""
+    vecs = [App.Vector(x, y, z0) for (x, y) in pts_xy]
+    vecs.append(vecs[0])
+    wire = Part.makePolygon(vecs)
+    face = Part.Face(wire)
+    return face.extrude(App.Vector(0, 0, height))
+
+
+def make_2040_rail(length, cx, cy, z0):
+    """Create a realistic 2040 T-slot aluminum extrusion rail along X."""
+    hw = ALU_W / 2.0
+    hh = ALU_H / 2.0
+    zc = z0 + hh
+    # Outer chamfered rectangle
+    c = 1.5
+    pts = [
+        (-hw + c, -hh), (hw - c, -hh), (hw, -hh + c), (hw, hh - c),
+        (hw - c, hh), (-hw + c, hh), (-hw, hh - c), (-hw, -hh + c)
+    ]
+    pts_abs = [(cy + y, zc + z) for (y, z) in pts]
+    rail = extrude_yz_profile(pts_abs, cx - length / 2.0, length)
+    # Cut 6 T-slot grooves (2 on +Y, 2 on -Y, 1 on +Z, 1 on -Z)
+    slot_cuts = []
+    for dz in (-10.0, 10.0):
+        slot_cuts.append(make_box_centered_xy(length + 2.0, 3.2, 6.0, cx=cx, cy=cy + hw - 1.5, z0=zc + dz - 3.0))
+        slot_cuts.append(make_box_centered_xy(length + 2.0, 3.2, 6.0, cx=cx, cy=cy - hw + 1.5, z0=zc + dz - 3.0))
+    slot_cuts.append(make_box_centered_xy(length + 2.0, 6.0, 3.2, cx=cx, cy=cy, z0=z0))
+    slot_cuts.append(make_box_centered_xy(length + 2.0, 6.0, 3.2, cx=cx, cy=cy, z0=z0 + ALU_H - 3.2))
+    return rail.cut(Part.makeCompound(slot_cuts))
+
+
+def make_d_shackle(cx, cy, cz, dir_x=1.0):
+    """Build a recovery tow D-ring shackle + clevis bracket."""
+    bracket = make_box_centered_xy(26.0, 34.0, 28.0, cx=cx - dir_x * 10.0, cy=cy, z0=cz - 14.0)
+    pin = make_cyl_y(5.0, 44.0, cx=cx + dir_x * 4.0, cy=cy, cz=cz)
+    # U-loop
+    loop_pts = []
+    for i in range(13):
+        ang = -math.pi / 2.0 + math.pi * (i / 12.0)
+        lx = cx + dir_x * (4.0 + 18.0 * math.cos(ang))
+        lz = cz + 14.0 * math.sin(ang)
+        loop_pts.append(App.Vector(lx, cy, lz))
+    # Build loop from small cylinders along arc
+    segs = [Part.makeCylinder(4.5, (loop_pts[i + 1] - loop_pts[i]).Length, loop_pts[i], loop_pts[i + 1] - loop_pts[i])
+            for i in range(len(loop_pts) - 1)]
+    return Part.makeCompound([bracket, pin] + segs)
+
+
+def make_toothed_gear_solid(r_pitch, num_teeth, width, tooth_h, cx, cy, cz, bore_r=0.0, cutouts=0):
+    """Create a realistic toothed sprocket/pulley along Y axis."""
+    r_root = r_pitch - tooth_h * 0.45
+    r_tip = r_pitch + tooth_h * 0.55
+    pts = []
+    steps_per_tooth = 4
+    for i in range(num_teeth):
+        a0 = 2.0 * math.pi * i / num_teeth
+        da = 2.0 * math.pi / num_teeth
+        # Root -> flank -> tip -> tip -> flank -> root
+        pts.append((cx + r_root * math.cos(a0 + da * 0.05), cz + r_root * math.sin(a0 + da * 0.05)))
+        pts.append((cx + r_root * math.cos(a0 + da * 0.25), cz + r_root * math.sin(a0 + da * 0.25)))
+        pts.append((cx + r_tip * math.cos(a0 + da * 0.38), cz + r_tip * math.sin(a0 + da * 0.38)))
+        pts.append((cx + r_tip * math.cos(a0 + da * 0.62), cz + r_tip * math.sin(a0 + da * 0.62)))
+        pts.append((cx + r_root * math.cos(a0 + da * 0.75), cz + r_root * math.sin(a0 + da * 0.75)))
+    solid = extrude_xz_profile(pts, cy - width / 2.0, width)
+    cuts = []
+    if bore_r > 0.5:
+        cuts.append(make_cyl_y(bore_r, width + 4.0, cx=cx, cy=cy, cz=cz))
+    if cutouts > 0:
+        r_hole_c = r_root * 0.62
+        r_hole = r_root * 0.22
+        for k in range(cutouts):
+            ang = 2.0 * math.pi * k / cutouts
+            hx = cx + r_hole_c * math.cos(ang)
+            hz = cz + r_hole_c * math.sin(ang)
+            cuts.append(make_cyl_y(r_hole, width + 4.0, cx=hx, cy=cy, cz=hz))
+    if cuts:
+        solid = solid.cut(Part.makeCompound(cuts))
+    return solid
+
+
+def sample_closed_track_path(pitch=TRACK_PITCH):
+    """
+    Generate evenly spaced (x, z, tx, tz) points along the closed stadium/tank track path:
+    Rear Sprocket -> Top Run -> Front Idler -> Front Road Wheel -> Bottom Run -> Rear Road Wheel -> Rear Sprocket.
+    """
+    # Key tangency waypoints (clockwise when viewed from +Y, i.e. top goes +X, bottom goes -X)
+    # Build dense polyline first, then resample at uniform arc length
+    pts = []
+    # 1. Rear Sprocket arc (from bottom-rear ~225 deg to top 90 deg, going clockwise: 225 -> 180 -> 90)
+    for i in range(17):
+        ang = math.radians(225.0 - 135.0 * (i / 16.0))
+        pts.append((SPROCKET_X + SPROCKET_R_P * math.cos(ang), SPROCKET_Z + SPROCKET_R_P * math.sin(ang)))
+    # 2. Top Return Rollers & Front Idler top
+    pts.append((RETURN_ROLLER_XS[0], RETURN_ROLLER_Z + RETURN_ROLLER_R + 3.0))
+    pts.append((RETURN_ROLLER_XS[1], RETURN_ROLLER_Z + RETURN_ROLLER_R + 3.0))
+    # 3. Front Idler arc (from 90 deg down to -45 deg)
+    for i in range(17):
+        ang = math.radians(90.0 - 135.0 * (i / 16.0))
+        pts.append((IDLER_X + IDLER_R * math.cos(ang), IDLER_Z + IDLER_R * math.sin(ang)))
+    # 4. Front Road Wheel bottom-front arc (-35 deg to -90 deg)
+    for i in range(9):
+        ang = math.radians(-35.0 - 55.0 * (i / 8.0))
+        pts.append((ROAD_WHEEL_XS[-1] + ROAD_WHEEL_R * math.cos(ang), ROAD_WHEEL_Z + ROAD_WHEEL_R * math.sin(ang)))
+    # 5. Bottom ground run across road wheels
+    for wx in reversed(ROAD_WHEEL_XS[1:-1]):
+        pts.append((wx, ROAD_WHEEL_Z - ROAD_WHEEL_R))
+    # 6. Rear Road Wheel bottom-rear arc (-90 deg to -145 deg)
+    for i in range(9):
+        ang = math.radians(-90.0 - 55.0 * (i / 8.0))
+        pts.append((ROAD_WHEEL_XS[0] + ROAD_WHEEL_R * math.cos(ang), ROAD_WHEEL_Z + ROAD_WHEEL_R * math.sin(ang)))
+
+    # Close loop
+    pts.append(pts[0])
+    # Compute cumulative arc length
+    cum = [0.0]
+    for i in range(1, len(pts)):
+        dx = pts[i][0] - pts[i - 1][0]
+        dz = pts[i][1] - pts[i - 1][1]
+        cum.append(cum[-1] + math.hypot(dx, dz))
+    total_len = cum[-1]
+    n_links = max(12, int(round(total_len / pitch)))
+    actual_pitch = total_len / n_links
+
+    samples = []
+    seg_idx = 0
+    for k in range(n_links):
+        target_s = k * actual_pitch
+        while seg_idx < len(cum) - 2 and cum[seg_idx + 1] < target_s:
+            seg_idx += 1
+        s0, s1 = cum[seg_idx], cum[seg_idx + 1]
+        t = (target_s - s0) / max(1e-6, s1 - s0)
+        x0, z0 = pts[seg_idx]
+        x1, z1 = pts[seg_idx + 1]
+        x = x0 + t * (x1 - x0)
+        z = z0 + t * (z1 - z0)
+        dx, dz = x1 - x0, z1 - z0
+        ln = max(1e-6, math.hypot(dx, dz))
+        samples.append((x, z, dx / ln, dz / ln))
+    return samples, n_links, actual_pitch
+
+
 # ==============================================================================
 # BUILDERS FOR EACH SUB-ASSEMBLY
 # ==============================================================================
 def build_frame_and_hull(doc, grp_frame):
-    # 1. Two 2040 Aluminum Extrusion Rails (purchased hardware)
+    # 1. Two 2040 Aluminum Extrusion Rails + 4 Cross-Members
     for side, sgn in [("L", 1), ("R", -1)]:
-        rail = make_box_centered_xy(ALU_LEN, ALU_W, ALU_H, cx=0.0, cy=sgn * ALU_Y, z0=0.0)
-        add_part(doc, grp_frame, f"Alu_2040_Rail_{side}", rail, color=(0.75, 0.78, 0.82), printable=False)
+        rail = make_2040_rail(ALU_LEN, cx=0.0, cy=sgn * ALU_Y, z0=0.0)
+        add_part(doc, grp_frame, f"Alu_2040_Rail_{side}", rail, color=(0.76, 0.79, 0.83), printable=False)
 
-    # 2. Three Printable Hull Sections (Rear, Center, Front)
-    sections = [
-        ("Hull_Rear", -180.0),
-        ("Hull_Center", 0.0),
-        ("Hull_Front", 180.0),
+    for idx, cx in enumerate([-265.0, -230.0, 230.0, 265.0]):
+        cross = make_box_centered_xy(20.0, 2 * (ALU_Y - ALU_W / 2.0), 20.0, cx=cx, cy=0.0, z0=10.0)
+        add_part(doc, grp_frame, f"Alu_2020_Cross_{idx+1}", cross, color=(0.74, 0.77, 0.81), printable=False)
+
+    # 2. Chamfered Hull Cross-Section Profile (Y-Z plane)
+    hw = HULL_WIDTH / 2.0
+    bev = HULL_BEVEL
+    outer_yz = [
+        (-hw, 0.0), (hw, 0.0), (hw, HULL_HEIGHT - bev),
+        (hw - bev, HULL_HEIGHT), (-hw + bev, HULL_HEIGHT), (-hw, HULL_HEIGHT - bev)
     ]
-    for name, cx in sections:
-        outer = make_box_centered_xy(HULL_SEC_LEN - 1.0, HULL_WIDTH, HULL_HEIGHT, cx=cx, cy=0.0, z0=0.0)
-        inner = make_box_centered_xy(
-            HULL_SEC_LEN - 2 * HULL_WALL,
-            HULL_WIDTH - 2 * HULL_WALL,
-            HULL_HEIGHT - HULL_FLOOR + 2.0,
-            cx=cx, cy=0.0, z0=HULL_FLOOR
-        )
+    iw = hw - HULL_WALL
+    ibev = max(6.0, bev - HULL_WALL * 0.6)
+    inner_yz = [
+        (-iw, HULL_FLOOR), (iw, HULL_FLOOR), (iw, HULL_HEIGHT - ibev),
+        (iw - ibev, HULL_HEIGHT + 2.0), (-iw + ibev, HULL_HEIGHT + 2.0), (-iw, HULL_HEIGHT - ibev)
+    ]
+
+    sections = [
+        ("Hull_Rear", -270.0, HULL_SEC_LEN - 1.0),
+        ("Hull_Center", -90.0, HULL_SEC_LEN - 1.0),
+        ("Hull_Front", 90.0, HULL_SEC_LEN - 1.0),
+    ]
+
+    for name, x_start, sec_len in sections:
+        cx = x_start + sec_len / 2.0
+        outer = extrude_yz_profile(outer_yz, x_start, sec_len)
+        inner = extrude_yz_profile(inner_yz, x_start + HULL_WALL, sec_len - 2.0 * HULL_WALL)
         shell = outer.cut(inner)
 
-        # Bottom cutouts for 2040 aluminum rails
+        # For Hull_Front: Add sloped front armor / nose skid plate (~30 deg approach angle)
+        if name == "Hull_Front":
+            nose_xz = [
+                (269.0, 0.0),
+                (298.0, 48.0),   # ~31 deg from vertical / ~59 deg or lower skid 30 deg: let's add lower skid from 235,0 -> 305,40
+                (305.0, 62.0),
+                (278.0, 165.0),
+                (263.0, 165.0),
+                (263.0, 0.0),
+            ]
+            # Sloped skid plate + upper glacis
+            skid_xz = [
+                (225.0, 0.0), (298.0, 42.0), (302.0, 65.0), (269.0, 165.0),
+                (255.0, 165.0), (284.0, 64.0), (280.0, 46.0), (225.0, 12.0)
+            ]
+            nose_armor = extrude_xz_profile(skid_xz, -(hw - 12.0), 2.0 * (hw - 12.0))
+            shell = shell.fuse(nose_armor)
+
+        # Bottom cutouts for 2040 aluminum rails + recessed bolt pockets
+        cuts = []
         for sgn in (1, -1):
-            rail_slot = make_box_centered_xy(HULL_SEC_LEN, ALU_W + 0.6, ALU_H + 0.6, cx=cx, cy=sgn * ALU_Y, z0=0.0)
-            shell = shell.cut(rail_slot)
+            cuts.append(make_box_centered_xy(sec_len + 20.0, ALU_W + 0.8, ALU_H + 0.8, cx=cx, cy=sgn * ALU_Y, z0=-1.0))
+            for bx in (cx - 55.0, cx, cx + 55.0):
+                cuts.append(make_box_centered_xy(16.0, 10.0, 18.0, cx=bx, cy=sgn * hw, z0=18.0))
 
-        # Mating flanges on X ends (internal)
-        flange_front = make_box_centered_xy(8.0, HULL_WIDTH - 20.0, 20.0, cx=cx + HULL_SEC_LEN / 2.0 - 5.0, cy=0.0, z0=HULL_HEIGHT - 22.0)
-        flange_rear = make_box_centered_xy(8.0, HULL_WIDTH - 20.0, 20.0, cx=cx - HULL_SEC_LEN / 2.0 + 5.0, cy=0.0, z0=HULL_HEIGHT - 22.0)
-        shell = shell.fuse(flange_front).fuse(flange_rear)
+        # Open-arch pass-throughs in mating bulkheads at X = -90 and X = +90
+        if name == "Hull_Rear":
+            cuts.append(make_box_centered_xy(24.0, 184.0, 139.0, cx=x_start + sec_len, cy=0.0, z0=HULL_FLOOR))
+            # Ø24 mm motor axle pass-through holes & Ø22 mm rear axle holes
+            for sgn in (1, -1):
+                cuts.append(make_cyl_y(12.0, 40.0, cx=MOTOR_X, cy=sgn * hw, cz=MOTOR_Z))
+                cuts.append(make_cyl_y(11.0, 40.0, cx=SPROCKET_X, cy=sgn * hw, cz=SPROCKET_Z))
+                cuts.append(make_cyl_y(MOTOR_R + 2.5, MOTOR_W + 8.0, cx=MOTOR_X, cy=sgn * MOTOR_Y, cz=MOTOR_Z))
+        elif name == "Hull_Center":
+            cuts.append(make_box_centered_xy(24.0, 184.0, 139.0, cx=x_start, cy=0.0, z0=HULL_FLOOR))
+            cuts.append(make_box_centered_xy(24.0, 184.0, 139.0, cx=x_start + sec_len, cy=0.0, z0=HULL_FLOOR))
+            for sgn in (1, -1):
+                cuts.append(make_cyl_y(MOTOR_R + 2.5, MOTOR_W + 8.0, cx=MOTOR_X, cy=sgn * MOTOR_Y, cz=MOTOR_Z))
+        elif name == "Hull_Front":
+            cuts.append(make_box_centered_xy(24.0, 184.0, 139.0, cx=x_start, cy=0.0, z0=HULL_FLOOR))
 
-        add_part(doc, grp_frame, name, shell, color=(0.18, 0.22, 0.28), printable=True)
+        shell = shell.cut(Part.makeCompound(cuts))
 
-        # Printable Top Lid for each section
-        lid = make_box_centered_xy(HULL_SEC_LEN - 1.0, HULL_WIDTH + 6.0, 8.0, cx=cx, cy=0.0, z0=HULL_HEIGHT)
-        lip = make_box_centered_xy(HULL_SEC_LEN - 18.0, HULL_WIDTH - 16.0, 6.0, cx=cx, cy=0.0, z0=HULL_HEIGHT - 6.0)
-        lid_full = lid.fuse(lip)
-        add_part(doc, grp_frame, f"Lid_{name.split('_')[1]}", lid_full, color=(0.90, 0.45, 0.10), printable=True)
+        # Side structural stiffening ribs, bolted mating flanges, rail tabs & M4 lid insert bosses
+        ribs = []
+        for sgn in (1, -1):
+            for rx in (cx - 50.0, cx, cx + 50.0):
+                ribs.append(make_box_centered_xy(10.0, 6.0, HULL_HEIGHT - bev - 40.0, cx=rx, cy=sgn * (hw + 2.0), z0=38.0))
+            # Internal rail-mounting tabs above 2040 rail (Y = +/-105, Z = 40.8..47.0)
+            for bx in (cx - 55.0, cx + 55.0):
+                ribs.append(make_box_centered_xy(18.0, 18.0, 6.2, cx=bx, cy=sgn * ALU_Y, z0=ALU_H + 0.8))
+            # Internal perimeter M4 heat-set insert bosses (6 per section)
+            for lx in (cx - 60.0, cx, cx + 60.0):
+                ribs.append(make_box_centered_xy(14.0, 14.0, 12.0, cx=lx, cy=sgn * 98.0, z0=HULL_HEIGHT - 12.0))
+        if name in ("Hull_Rear", "Hull_Center"):
+            ribs.append(make_box_centered_xy(8.0, HULL_WIDTH - 28.0, 16.0, cx=x_start + sec_len - 5.0, cy=0.0, z0=HULL_HEIGHT - 18.0))
+        if name in ("Hull_Center", "Hull_Front"):
+            ribs.append(make_box_centered_xy(8.0, HULL_WIDTH - 28.0, 16.0, cx=x_start + 5.0, cy=0.0, z0=HULL_HEIGHT - 18.0))
+        shell = shell.fuse(Part.makeCompound(ribs))
+
+        # Fastener holes & heat-set insert pockets on Hull_*
+        hull_holes = []
+        for sgn in (1, -1):
+            # Bottom rail mounting holes (4 per section, Ø5.5 mm for M5x16)
+            for bx in (cx - 55.0, cx + 55.0):
+                hull_holes.append(make_cyl_z(HOLE_M5 / 2.0, 14.0, cx=bx, cy=sgn * ALU_Y, z0=ALU_H - 2.0))
+            # Top perimeter M4 heat-set insert pockets (6 per section, Ø5.6 mm x 9.5 mm deep)
+            for lx in (cx - 60.0, cx, cx + 60.0):
+                hull_holes.append(make_cyl_z(INS_M4_D / 2.0, INS_M4_DEPTH + 1.0, cx=lx, cy=sgn * 98.0, z0=HULL_HEIGHT - INS_M4_DEPTH))
+        # Mating flange bolt holes (Ø5.5 mm, 6 per joint face)
+        flange_ys = [-90.0, -54.0, -18.0, 18.0, 54.0, 90.0]
+        if name in ("Hull_Rear", "Hull_Center"):
+            for fy in flange_ys:
+                hull_holes.append(make_cyl_x(HOLE_M5 / 2.0, 16.0, cx=x_start + sec_len - 5.0, cy=fy, cz=HULL_HEIGHT - 10.0))
+        if name in ("Hull_Center", "Hull_Front"):
+            for fy in flange_ys:
+                hull_holes.append(make_cyl_x(HOLE_M5 / 2.0, 16.0, cx=x_start + 5.0, cy=fy, cz=HULL_HEIGHT - 10.0))
+        # Tow shackle M6 bolt holes (Ø6.6 mm)
+        if name == "Hull_Front":
+            for sgn in (1, -1):
+                for dy in (-10.0, 10.0):
+                    hull_holes.append(make_cyl_x(HOLE_M6 / 2.0, 60.0, cx=285.0, cy=sgn * 72.0 + dy, cz=58.0))
+        if name == "Hull_Rear":
+            for sgn in (1, -1):
+                for dy in (-10.0, 10.0):
+                    hull_holes.append(make_cyl_x(HOLE_M6 / 2.0, 30.0, cx=-267.0, cy=sgn * 72.0 + dy, cz=45.0))
+        if name in ("Hull_Rear", "Hull_Center"):
+            for sgn in (1, -1):
+                hull_holes.append(make_cyl_y(MOTOR_R + 3.0, MOTOR_W + 10.0, cx=MOTOR_X, cy=sgn * MOTOR_Y, cz=MOTOR_Z))
+            if name == "Hull_Rear":
+                for sgn in (1, -1):
+                    hull_holes.append(make_cyl_y(12.0, 60.0, cx=MOTOR_X, cy=sgn * hw, cz=MOTOR_Z))
+        shell = shell.cut(Part.makeCompound(hull_holes))
+
+        add_part(doc, grp_frame, name, shell, color=(0.17, 0.20, 0.25), printable=True)
+
+        # Contoured/Ribbed Top Hatch (Lid_*) with handle recess, TPU seal channel & M4 screw holes
+        lid_w = HULL_WIDTH - 2.0 * bev + 16.0
+        lid_l = sec_len - 2.0
+        lid_base = make_box_centered_xy(lid_l, lid_w, 8.0, cx=cx, cy=0.0, z0=HULL_HEIGHT)
+        rib_top_1 = make_box_centered_xy(lid_l - 24.0, 14.0, 5.0, cx=cx, cy=lid_w * 0.28, z0=HULL_HEIGHT + 8.0)
+        rib_top_2 = make_box_centered_xy(lid_l - 24.0, 14.0, 5.0, cx=cx, cy=-lid_w * 0.28, z0=HULL_HEIGHT + 8.0)
+        lip = make_box_centered_xy(lid_l - 28.0, lid_w - 22.0, 6.0, cx=cx, cy=0.0, z0=HULL_HEIGHT - 6.0)
+        lid_full = lid_base.fuse(rib_top_1).fuse(rib_top_2).fuse(lip)
+        handle_cut = make_box_centered_xy(26.0, 68.0, 5.0, cx=cx + lid_l * 0.25, cy=0.0, z0=HULL_HEIGHT + 4.0)
+        seal_outer = make_box_centered_xy(lid_l - 10.0, lid_w - 10.0, 3.0, cx=cx, cy=0.0, z0=HULL_HEIGHT)
+        seal_inner = make_box_centered_xy(lid_l - 16.0, lid_w - 16.0, 4.0, cx=cx, cy=0.0, z0=HULL_HEIGHT - 0.5)
+        seal_groove = seal_outer.cut(seal_inner)
+        lid_cuts = [handle_cut, seal_groove]
+        # 6x Ø4.5 mm M4 through-holes matching Hull_* insert pockets
+        for sgn in (1, -1):
+            for lx in (cx - 60.0, cx, cx + 60.0):
+                lid_cuts.append(make_cyl_z(HOLE_M4 / 2.0, 16.0, cx=lx, cy=sgn * 98.0, z0=HULL_HEIGHT - 4.0))
+        if name == "Hull_Center":
+            for dx in (-21.2, 21.2):
+                for dy in (-21.2, 21.2):
+                    lid_cuts.append(make_cyl_z(HOLE_M4 / 2.0, 22.0, cx=MAST_X + dx, cy=dy, z0=HULL_HEIGHT - 8.0))
+        if name in ("Hull_Rear", "Hull_Center"):
+            for sgn in (1, -1):
+                lid_cuts.append(make_cyl_y(MOTOR_R + 2.5, MOTOR_W + 8.0, cx=MOTOR_X, cy=sgn * MOTOR_Y, cz=MOTOR_Z))
+        lid_full = lid_full.cut(Part.makeCompound(lid_cuts))
+        add_part(doc, grp_frame, f"Lid_{name.split('_')[1]}", lid_full, color=(0.92, 0.44, 0.08), printable=True)
+
+    # 3. Front & Rear Tow / Recovery D-Ring Shackles
+    for sgn in (1, -1):
+        sh_f = make_d_shackle(296.0, sgn * 72.0, 58.0, dir_x=1.0)
+        sh_r = make_d_shackle(-276.0, sgn * 72.0, 45.0, dir_x=-1.0)
+        side = "L" if sgn > 0 else "R"
+        add_part(doc, grp_frame, f"Tow_Shackle_Front_{side}", sh_f, color=(0.85, 0.15, 0.12), printable=False)
+        add_part(doc, grp_frame, f"Tow_Shackle_Rear_{side}", sh_r, color=(0.85, 0.15, 0.12), printable=False)
 
 
 def build_drivetrain_motors(doc, grp_drive):
     for side, sgn in [("L", 1), ("R", -1)]:
-        # Hoverboard BLDC Motor (6.5" hub motor)
-        motor = make_cyl_y(MOTOR_R, MOTOR_W, cx=MOTOR_X, cy=sgn * MOTOR_Y, cz=MOTOR_Z)
-        shaft = make_cyl_y(10.0, 110.0, cx=MOTOR_X, cy=sgn * (MOTOR_Y + 35.0), cz=MOTOR_Z)
-        add_part(doc, grp_drive, f"BLDC_Motor_{side}", motor.fuse(shaft), color=(0.2, 0.2, 0.22), printable=False)
+        # 1. 6.5" Hoverboard BLDC Hub Motor (OD 165 mm) with cooling fins & axle flats
+        stator_ring = make_cyl_y(MOTOR_R, MOTOR_W * 0.65, cx=MOTOR_X, cy=sgn * MOTOR_Y, cz=MOTOR_Z)
+        endbell_in = make_cyl_y(MOTOR_R - 4.0, MOTOR_W, cx=MOTOR_X, cy=sgn * MOTOR_Y, cz=MOTOR_Z)
+        hub_boss = make_cyl_y(32.0, MOTOR_W + 2.0, cx=MOTOR_X, cy=sgn * MOTOR_Y, cz=MOTOR_Z)
+        shaft = make_cyl_y(9.0, 120.0, cx=MOTOR_X, cy=sgn * (MOTOR_Y + 35.0), cz=MOTOR_Z)
+        # Cooling fins around endbell
+        fin_cuts = []
+        for k in range(12):
+            ang = 2.0 * math.pi * k / 12.0
+            fx = MOTOR_X + 52.0 * math.cos(ang)
+            fz = MOTOR_Z + 52.0 * math.sin(ang)
+            fin_cuts.append(make_cyl_y(7.0, MOTOR_W + 4.0, cx=fx, cy=sgn * MOTOR_Y, cz=fz))
+        motor = stator_ring.fuse(endbell_in).fuse(hub_boss).fuse(shaft).cut(Part.makeCompound(fin_cuts))
+        add_part(doc, grp_drive, f"BLDC_Motor_{side}", motor, color=(0.18, 0.19, 0.22), printable=False)
 
-        # Printable Motor Mount Bracket
-        mount = make_box_centered_xy(130.0, 18.0, 95.0, cx=MOTOR_X, cy=sgn * (MOTOR_Y - 36.0), z0=10.0)
-        add_part(doc, grp_drive, f"Motor_Mount_{side}", mount, color=(0.25, 0.55, 0.85), printable=True)
+        # 2. Ribbed Printable Motor Mount Bracket (bolts onto Alu_2040_Rail Y=+/-105, Z=0..40)
+        base_plate = make_box_centered_xy(72.0, 13.0, 68.0, cx=MOTOR_X, cy=sgn * 102.5, z0=40.5)
+        tslot_flange = make_box_centered_xy(72.0, 3.0, 30.0, cx=MOTOR_X, cy=sgn * 94.5, z0=10.0)
+        rail_foot = make_box_centered_xy(72.0, 14.0, 8.0, cx=MOTOR_X, cy=sgn * 102.5, z0=40.5)
+        gusset_f = make_box_centered_xy(8.0, 13.0, 52.0, cx=MOTOR_X + 28.0, cy=sgn * 102.5, z0=40.5)
+        gusset_r = make_box_centered_xy(8.0, 13.0, 52.0, cx=MOTOR_X - 28.0, cy=sgn * 102.5, z0=40.5)
+        mm_cuts = [
+            make_cyl_y(10.5, 40.0, cx=MOTOR_X, cy=sgn * 102.5, cz=MOTOR_Z),
+            # 2x Ø6.6 mm axle-clamp pinch bolt holes
+            make_cyl_z(HOLE_M6 / 2.0, 30.0, cx=MOTOR_X - 18.0, cy=sgn * 102.5, z0=MOTOR_Z - 15.0),
+            make_cyl_z(HOLE_M6 / 2.0, 30.0, cx=MOTOR_X + 18.0, cy=sgn * 102.5, z0=MOTOR_Z - 15.0),
+        ]
+        # 4x Ø5.5 mm T-slot mounting holes (2 side + 2 top)
+        for dx in (-22.0, 22.0):
+            mm_cuts.append(make_cyl_y(HOLE_M5 / 2.0, 14.0, cx=MOTOR_X + dx, cy=sgn * 94.5, cz=20.0))
+            mm_cuts.append(make_cyl_z(HOLE_M5 / 2.0, 14.0, cx=MOTOR_X + dx, cy=sgn * 102.5, z0=38.0))
+        # 3x Ø5.6 mm x 9.5 mm M4 heat-set insert pockets for Belt_Guard
+        for (bx, bz) in [(MOTOR_X - 22.0, 52.0), (MOTOR_X + 22.0, 52.0), (MOTOR_X, 102.0)]:
+            mm_cuts.append(make_cyl_y(INS_M4_D / 2.0, INS_M4_DEPTH + 1.0, cx=bx, cy=sgn * (109.0 - INS_M4_DEPTH / 2.0), cz=bz))
+        mount = base_plate.fuse(tslot_flange).fuse(rail_foot).fuse(gusset_f).fuse(gusset_r).cut(Part.makeCompound(mm_cuts))
+        add_part(doc, grp_drive, f"Motor_Mount_{side}", mount, color=(0.22, 0.52, 0.82), printable=True)
 
-        # HTD 5M Pulleys (Motor 16T -> Sprocket 48T)
-        p_motor = make_cyl_y(20.0, 18.0, cx=MOTOR_X, cy=sgn * 145.0, cz=MOTOR_Z)
-        p_sprocket = make_cyl_y(48.0, 18.0, cx=SPROCKET_X, cy=sgn * 145.0, cz=SPROCKET_Z)
-        add_part(doc, grp_drive, f"Pulley_Motor_{side}", p_motor, color=(0.8, 0.8, 0.2), printable=True)
-        add_part(doc, grp_drive, f"Pulley_Sprocket_{side}", p_sprocket, color=(0.8, 0.8, 0.2), printable=True)
+        # 3. HTD 5M Toothed Pulleys (16T -> 48T, 1:3 reduction)
+        py = sgn * PULLEY_Y
+        p_motor = make_toothed_gear_solid(PULLEY_MOTOR_R, PULLEY_MOTOR_T, 16.0, 2.2, MOTOR_X, py, MOTOR_Z, bore_r=9.0)
+        fl_m1 = make_cyl_y(PULLEY_MOTOR_R + 3.5, 2.0, cx=MOTOR_X, cy=py - 9.0, cz=MOTOR_Z)
+        fl_m2 = make_cyl_y(PULLEY_MOTOR_R + 3.5, 2.0, cx=MOTOR_X, cy=py + 9.0, cz=MOTOR_Z)
+        rotor_hub = make_cyl_y(20.0, 6.0, cx=MOTOR_X, cy=py - sgn * 12.0, cz=MOTOR_Z)
+        pm_holes = [make_cyl_y(9.0, 30.0, cx=MOTOR_X, cy=py, cz=MOTOR_Z)]
+        for k in range(6):
+            ang = 2.0 * math.pi * k / 6.0
+            pm_holes.append(make_cyl_y(HOLE_M4 / 2.0, 24.0, cx=MOTOR_X + 14.5 * math.cos(ang), cy=py - sgn * 10.0, cz=MOTOR_Z + 14.5 * math.sin(ang)))
+        p_motor = p_motor.fuse(fl_m1).fuse(fl_m2).fuse(rotor_hub).cut(Part.makeCompound(pm_holes))
+
+        p_sprocket = make_toothed_gear_solid(PULLEY_SPROCKET_R, PULLEY_SPROCKET_T, 16.0, 2.2, SPROCKET_X, py, SPROCKET_Z, bore_r=SHAFT_15_D / 2.0, cutouts=6)
+        fl_s1 = make_cyl_y(PULLEY_SPROCKET_R + 4.0, 2.0, cx=SPROCKET_X, cy=py - 9.0, cz=SPROCKET_Z)
+        fl_s2 = make_cyl_y(PULLEY_SPROCKET_R + 4.0, 2.0, cx=SPROCKET_X, cy=py + 9.0, cz=SPROCKET_Z)
+        ps_holes = [make_cyl_y(SHAFT_15_D / 2.0, 28.0, cx=SPROCKET_X, cy=py, cz=SPROCKET_Z)]
+        for k in range(6):
+            ang = 2.0 * math.pi * k / 6.0 + math.pi / 6.0
+            ps_holes.append(make_cyl_y(HOLE_M5 / 2.0, 28.0, cx=SPROCKET_X + 28.0 * math.cos(ang), cy=py, cz=SPROCKET_Z + 28.0 * math.sin(ang)))
+        p_sprocket = p_sprocket.fuse(fl_s1).fuse(fl_s2).cut(Part.makeCompound(ps_holes))
+
+        add_part(doc, grp_drive, f"Pulley_Motor_{side}", p_motor, color=(0.82, 0.72, 0.18), printable=True)
+        add_part(doc, grp_drive, f"Pulley_Sprocket_{side}", p_sprocket, color=(0.82, 0.72, 0.18), printable=True)
+
+        # 4. Modeled HTD 5M Belt Loop
+        dx = SPROCKET_X - MOTOR_X
+        dz = SPROCKET_Z - MOTOR_Z
+        dist = math.hypot(dx, dz)
+        base_ang = math.atan2(dz, dx)
+        alpha = math.asin(max(-0.99, min(0.99, (PULLEY_SPROCKET_R - PULLEY_MOTOR_R) / dist)))
+        belt_pts = []
+        # Wrap around sprocket (large pulley)
+        for i in range(13):
+            a = base_ang - math.pi / 2.0 + alpha + (math.pi - 2.0 * alpha) * (i / 12.0)
+            belt_pts.append((SPROCKET_X + (PULLEY_SPROCKET_R + 2.5) * math.cos(a),
+                             SPROCKET_Z + (PULLEY_SPROCKET_R + 2.5) * math.sin(a)))
+        # Wrap around motor (small pulley)
+        for i in range(13):
+            a = base_ang + math.pi / 2.0 - alpha + (math.pi + 2.0 * alpha) * (i / 12.0)
+            belt_pts.append((MOTOR_X + (PULLEY_MOTOR_R + 2.5) * math.cos(a),
+                             MOTOR_Z + (PULLEY_MOTOR_R + 2.5) * math.sin(a)))
+        belt_outer = extrude_xz_profile(belt_pts, py - 7.5, 15.0)
+        belt_inner_pts = []
+        for i in range(13):
+            a = base_ang - math.pi / 2.0 + alpha + (math.pi - 2.0 * alpha) * (i / 12.0)
+            belt_inner_pts.append((SPROCKET_X + (PULLEY_SPROCKET_R - 0.5) * math.cos(a),
+                                   SPROCKET_Z + (PULLEY_SPROCKET_R - 0.5) * math.sin(a)))
+        for i in range(13):
+            a = base_ang + math.pi / 2.0 - alpha + (math.pi + 2.0 * alpha) * (i / 12.0)
+            belt_inner_pts.append((MOTOR_X + (PULLEY_MOTOR_R - 0.5) * math.cos(a),
+                                   MOTOR_Z + (PULLEY_MOTOR_R - 0.5) * math.sin(a)))
+        belt_inner = extrude_xz_profile(belt_inner_pts, py - 8.5, 17.0)
+        add_part(doc, grp_drive, f"Drive_Belt_HTD5M_{side}", belt_outer.cut(belt_inner), color=(0.12, 0.12, 0.14), printable=False)
+
+        # 5. Protective Belt Guard (clears Pulley_Sprocket R_flange=42.2, Drive_Belt, Drive_Sprocket, Bogie_Beam_1)
+        guard_outer = make_box_centered_xy(176.0, 27.0, 145.0, cx=-195.0, cy=sgn * 139.5, z0=-32.0)
+        guard_cut = make_box_centered_xy(164.0, 26.0, 134.0, cx=-195.0, cy=sgn * 137.0, z0=-29.0)
+        bogie_notch = make_box_centered_xy(80.0, 32.0, 55.0, cx=-135.0, cy=sgn * 139.5, z0=-35.0)
+        bg_holes = [bogie_notch, guard_cut]
+        for (bx, bz) in [(MOTOR_X - 22.0, 52.0), (MOTOR_X + 22.0, 52.0), (MOTOR_X, 102.0)]:
+            bg_holes.append(make_cyl_y(HOLE_M4 / 2.0, 36.0, cx=bx, cy=sgn * 139.5, cz=bz))
+        add_part(doc, grp_drive, f"Belt_Guard_{side}", guard_outer.cut(Part.makeCompound(bg_holes)), color=(0.92, 0.44, 0.08), printable=True)
 
 
 def build_tracks_and_rollers(doc, grp_tracks):
+    path_samples, n_links, actual_pitch = sample_closed_track_path(TRACK_PITCH)
+    App.Console.PrintMessage(f"[Track Math] Pitch={TRACK_PITCH}mm, N={SPROCKET_TEETH}, Rp={SPROCKET_R_P:.2f}mm, LoopLinks={n_links} (eff pitch={actual_pitch:.2f}mm)\n")
+
     for side, sgn in [("L", 1), ("R", -1)]:
         ty = sgn * TRACK_Y
 
-        # Rear Drive Sprocket (with teeth profile simplified as notched cylinder)
-        sprocket = make_cyl_y(SPROCKET_R, 65.0, cx=SPROCKET_X, cy=ty, cz=SPROCKET_Z)
-        for i in range(12):
-            ang = i * (2.0 * math.pi / 12.0)
-            tx = SPROCKET_X + (SPROCKET_R + 6.0) * math.cos(ang)
-            tz = SPROCKET_Z + (SPROCKET_R + 6.0) * math.sin(ang)
-            tooth = make_cyl_y(8.0, 65.0, cx=tx, cy=ty, cz=tz)
-            sprocket = sprocket.fuse(tooth)
+        # 1. Rear Drive Sprocket (12T real involute-style profile, lightening cutouts, hub flange, Ø15.1 bore + 6x Ø5.5 BC R=28)
+        sp_left = make_toothed_gear_solid(SPROCKET_R_P, SPROCKET_TEETH, 22.0, 15.0, SPROCKET_X, ty - 22.0, SPROCKET_Z, bore_r=SHAFT_15_D / 2.0, cutouts=6)
+        sp_right = make_toothed_gear_solid(SPROCKET_R_P, SPROCKET_TEETH, 22.0, 15.0, SPROCKET_X, ty + 22.0, SPROCKET_Z, bore_r=SHAFT_15_D / 2.0, cutouts=6)
+        sp_hub = make_cyl_y(36.0, 68.0, cx=SPROCKET_X, cy=ty, cz=SPROCKET_Z)
+        sp_cuts = [make_cyl_y(SHAFT_15_D / 2.0, 74.0, cx=SPROCKET_X, cy=ty, cz=SPROCKET_Z)]
+        for k in range(6):
+            ang = 2.0 * math.pi * k / 6.0 + math.pi / 6.0
+            sp_cuts.append(make_cyl_y(HOLE_M5 / 2.0, 74.0, cx=SPROCKET_X + 28.0 * math.cos(ang), cy=ty, cz=SPROCKET_Z + 28.0 * math.sin(ang)))
+        sprocket = sp_left.fuse(sp_right).fuse(sp_hub).cut(Part.makeCompound(sp_cuts))
         axle_rear = make_cyl_y(7.5, 130.0, cx=SPROCKET_X, cy=sgn * 155.0, cz=SPROCKET_Z)
-        add_part(doc, grp_tracks, f"Drive_Sprocket_{side}", sprocket, color=(0.9, 0.45, 0.1), printable=True)
-        add_part(doc, grp_tracks, f"Axle_Rear_{side}", axle_rear, color=(0.7, 0.7, 0.75), printable=False)
+        add_part(doc, grp_tracks, f"Drive_Sprocket_{side}", sprocket, color=(0.92, 0.44, 0.08), printable=True)
+        add_part(doc, grp_tracks, f"Axle_Rear_{side}", axle_rear, color=(0.72, 0.74, 0.78), printable=False)
 
-        # Front Idler Wheel + Tensioner Block
-        idler = make_cyl_y(IDLER_R, 65.0, cx=IDLER_X, cy=ty, cz=IDLER_Z)
-        tension_block = make_box_centered_xy(55.0, 45.0, 45.0, cx=IDLER_X - 20.0, cy=sgn * 135.0, z0=IDLER_Z - 22.5)
-        add_part(doc, grp_tracks, f"Front_Idler_{side}", idler, color=(0.9, 0.45, 0.1), printable=True)
-        add_part(doc, grp_tracks, f"Tensioner_Block_{side}", tension_block, color=(0.25, 0.55, 0.85), printable=True)
+        # 2. Front Idler Wheel (flanged, lightened, dual 608-2RS Ø22.15 x 7.5 mm pockets + Ø10 bore)
+        idler_drum = make_cyl_y(IDLER_R, 58.0, cx=IDLER_X, cy=ty, cz=IDLER_Z)
+        fl1 = make_cyl_y(IDLER_R + 8.0, 6.0, cx=IDLER_X, cy=ty - 29.0, cz=IDLER_Z)
+        fl2 = make_cyl_y(IDLER_R + 8.0, 6.0, cx=IDLER_X, cy=ty + 29.0, cz=IDLER_Z)
+        idler_cuts = [
+            make_cyl_y(5.0, 72.0, cx=IDLER_X, cy=ty, cz=IDLER_Z),  # Ø10 mm M8+spacer bore
+            make_cyl_y(BRG_608_D / 2.0, BRG_608_DEPTH + 1.0, cx=IDLER_X, cy=ty - 32.0 + BRG_608_DEPTH / 2.0, cz=IDLER_Z),
+            make_cyl_y(BRG_608_D / 2.0, BRG_608_DEPTH + 1.0, cx=IDLER_X, cy=ty + 32.0 - BRG_608_DEPTH / 2.0, cz=IDLER_Z),
+        ]
+        for k in range(6):
+            ang = 2.0 * math.pi * k / 6.0
+            idler_cuts.append(make_cyl_y(15.0, 72.0, cx=IDLER_X + 44.0 * math.cos(ang), cy=ty, cz=IDLER_Z + 44.0 * math.sin(ang)))
+        idler = idler_drum.fuse(fl1).fuse(fl2).cut(Part.makeCompound(idler_cuts))
+        add_part(doc, grp_tracks, f"Front_Idler_{side}", idler, color=(0.92, 0.44, 0.08), printable=True)
 
-        # Bogie Beams (2 per side) + 4 Road Wheels
-        for b_idx, bx in enumerate([-90.0, 90.0]):
-            beam = make_box_centered_xy(120.0, 26.0, 24.0, cx=bx, cy=sgn * 140.0, z0=ROAD_WHEEL_Z - 12.0)
-            add_part(doc, grp_tracks, f"Bogie_Beam_{side}_{b_idx+1}", beam, color=(0.3, 0.35, 0.4), printable=True)
+        # Slotted Tensioner Fork + Screw (Ø8.6 idler axle + 4x Ø5.5 rail slot holes + Ø8.6 tension screw hole)
+        fork_base = make_box_centered_xy(82.0, 28.0, 44.0, cx=IDLER_X - 29.0, cy=sgn * 136.0, z0=IDLER_Z - 22.0)
+        fork_flange = make_box_centered_xy(44.0, 8.0, 38.0, cx=IDLER_X - 45.0, cy=sgn * 119.0, z0=2.0)
+        tb_cuts = [
+            make_box_centered_xy(45.0, 32.0, 18.0, cx=IDLER_X - 20.0, cy=sgn * 136.0, z0=IDLER_Z - 9.0),
+            make_cyl_y(HOLE_M8 / 2.0, 34.0, cx=IDLER_X, cy=sgn * 136.0, cz=IDLER_Z),
+            make_cyl_x(HOLE_M8 / 2.0, 36.0, cx=IDLER_X - 58.0, cy=sgn * 136.0, cz=IDLER_Z),
+        ]
+        for dx in (-14.0, 14.0):
+            for dz in (10.0, 30.0):
+                tb_cuts.append(make_cyl_y(HOLE_M5 / 2.0, 14.0, cx=IDLER_X - 45.0 + dx, cy=sgn * 119.0, cz=dz))
+        tension_screw = make_cyl_x(4.0, 65.0, cx=IDLER_X - 65.0, cy=sgn * 136.0, cz=IDLER_Z)
+        add_part(doc, grp_tracks, f"Tensioner_Block_{side}", fork_base.fuse(fork_flange).cut(Part.makeCompound(tb_cuts)), color=(0.22, 0.52, 0.82), printable=True)
+        add_part(doc, grp_tracks, f"Tensioner_Screw_{side}", tension_screw, color=(0.72, 0.74, 0.78), printable=False)
+
+        # 3. Real Bogie Suspension (Ø22.15 pivot bearing pockets + 2x Ø8.6 axle holes + Flanged Road Wheels)
+        for b_idx, bx in enumerate([-97.5, 97.5]):
+            arm = make_box_centered_xy(125.0, 18.0, 24.0, cx=bx, cy=sgn * 124.0, z0=ROAD_WHEEL_Z - 12.0)
+            pivot_boss = make_cyl_y(16.0, 20.0, cx=bx, cy=sgn * 124.0, cz=ROAD_WHEEL_Z + 20.0)
+            rib_arm = make_box_centered_xy(90.0, 10.0, 24.0, cx=bx, cy=sgn * 124.0, z0=ROAD_WHEEL_Z - 2.0)
+            bb_cuts = [
+                make_cyl_y(5.1, 26.0, cx=bx, cy=sgn * 124.0, cz=ROAD_WHEEL_Z + 20.0),
+                make_cyl_y(BRG_608_D / 2.0, BRG_608_DEPTH + 0.5, cx=bx, cy=sgn * 124.0 - 10.0 + BRG_608_DEPTH / 2.0, cz=ROAD_WHEEL_Z + 20.0),
+                make_cyl_y(BRG_608_D / 2.0, BRG_608_DEPTH + 0.5, cx=bx, cy=sgn * 124.0 + 10.0 - BRG_608_DEPTH / 2.0, cz=ROAD_WHEEL_Z + 20.0),
+                make_cyl_y(HOLE_M8 / 2.0, 24.0, cx=bx - 47.5, cy=sgn * 124.0, cz=ROAD_WHEEL_Z),
+                make_cyl_y(HOLE_M8 / 2.0, 24.0, cx=bx + 47.5, cy=sgn * 124.0, cz=ROAD_WHEEL_Z),
+            ]
+            bogie = arm.fuse(pivot_boss).fuse(rib_arm).cut(Part.makeCompound(bb_cuts))
+            pivot_pin = make_cyl_y(5.0, 48.0, cx=bx, cy=sgn * 120.0, cz=ROAD_WHEEL_Z + 20.0)
+            add_part(doc, grp_tracks, f"Bogie_Beam_{side}_{b_idx+1}", bogie, color=(0.28, 0.32, 0.38), printable=True)
+            add_part(doc, grp_tracks, f"Bogie_Pivot_{side}_{b_idx+1}", pivot_pin, color=(0.72, 0.74, 0.78), printable=False)
 
         for w_idx, wx in enumerate(ROAD_WHEEL_XS):
-            wheel = make_cyl_y(ROAD_WHEEL_R, 65.0, cx=wx, cy=ty, cz=ROAD_WHEEL_Z)
-            add_part(doc, grp_tracks, f"Road_Wheel_{side}_{w_idx+1}", wheel, color=(0.2, 0.2, 0.2), printable=True)
+            rw_l = make_cyl_y(ROAD_WHEEL_R, 24.0, cx=wx, cy=ty - 16.0, cz=ROAD_WHEEL_Z)
+            rw_r = make_cyl_y(ROAD_WHEEL_R, 24.0, cx=wx, cy=ty + 16.0, cz=ROAD_WHEEL_Z)
+            rw_hub = make_cyl_y(24.0, 56.0, cx=wx, cy=ty, cz=ROAD_WHEEL_Z)
+            rw_cuts = [
+                make_cyl_y(5.0, 62.0, cx=wx, cy=ty, cz=ROAD_WHEEL_Z),
+                make_cyl_y(BRG_608_D / 2.0, BRG_608_DEPTH + 1.0, cx=wx, cy=ty - 28.0 + BRG_608_DEPTH / 2.0, cz=ROAD_WHEEL_Z),
+                make_cyl_y(BRG_608_D / 2.0, BRG_608_DEPTH + 1.0, cx=wx, cy=ty + 28.0 - BRG_608_DEPTH / 2.0, cz=ROAD_WHEEL_Z),
+            ]
+            wheel = rw_l.fuse(rw_r).fuse(rw_hub).cut(Part.makeCompound(rw_cuts))
+            add_part(doc, grp_tracks, f"Road_Wheel_{side}_{w_idx+1}", wheel, color=(0.18, 0.19, 0.21), printable=True)
 
-        # Top Return Rollers
+        # 4. Top Return Rollers (dual 608-2RS Ø22.15 x 7.5 mm pockets + Ø10 bore)
         for r_idx, rx in enumerate(RETURN_ROLLER_XS):
-            r_wheel = make_cyl_y(RETURN_ROLLER_R, 60.0, cx=rx, cy=ty, cz=RETURN_ROLLER_Z)
-            add_part(doc, grp_tracks, f"Return_Roller_{side}_{r_idx+1}", r_wheel, color=(0.2, 0.2, 0.2), printable=True)
+            rr = make_cyl_y(RETURN_ROLLER_R, 52.0, cx=rx, cy=ty, cz=RETURN_ROLLER_Z)
+            rf1 = make_cyl_y(RETURN_ROLLER_R + 5.0, 4.0, cx=rx, cy=ty - 26.0, cz=RETURN_ROLLER_Z)
+            rf2 = make_cyl_y(RETURN_ROLLER_R + 5.0, 4.0, cx=rx, cy=ty + 26.0, cz=RETURN_ROLLER_Z)
+            rr_cuts = [
+                make_cyl_y(5.0, 60.0, cx=rx, cy=ty, cz=RETURN_ROLLER_Z),
+                make_cyl_y(BRG_608_D / 2.0, BRG_608_DEPTH + 1.0, cx=rx, cy=ty - 28.0 + BRG_608_DEPTH / 2.0, cz=RETURN_ROLLER_Z),
+                make_cyl_y(BRG_608_D / 2.0, BRG_608_DEPTH + 1.0, cx=rx, cy=ty + 28.0 - BRG_608_DEPTH / 2.0, cz=RETURN_ROLLER_Z),
+            ]
+            add_part(doc, grp_tracks, f"Return_Roller_{side}_{r_idx+1}", rr.fuse(rf1).fuse(rf2).cut(Part.makeCompound(rr_cuts)), color=(0.18, 0.19, 0.21), printable=True)
 
-        # Track Belt Envelope (semi-transparent visual of full track path)
-        top_run = make_box_centered_xy(IDLER_X - SPROCKET_X, TRACK_W, 14.0, cx=0.0, cy=ty, z0=SPROCKET_Z + SPROCKET_R)
-        bot_run = make_box_centered_xy(ROAD_WHEEL_XS[-1] - ROAD_WHEEL_XS[0] + 60.0, TRACK_W, 14.0, cx=0.0, cy=ty, z0=ROAD_WHEEL_Z - ROAD_WHEEL_R - 14.0)
-        add_part(doc, grp_tracks, f"Track_Envelope_{side}", top_run.fuse(bot_run), color=(0.1, 0.1, 0.1), transparency=55, printable=False)
+        # 5. Realistic Segmented Track Loop with Individual Grouser Bars
+        link_solids = []
+        base_plate = make_box_centered_xy(TRACK_PITCH - 5.0, TRACK_W, 8.0, cx=0.0, cy=0.0, z0=-4.0)
+        grouser = make_box_centered_xy(14.0, TRACK_W - 4.0, 8.0, cx=0.0, cy=0.0, z0=4.0)
+        guide_horn = make_box_centered_xy(18.0, 12.0, 14.0, cx=0.0, cy=0.0, z0=-18.0)
+        proto_link = Part.makeCompound([base_plate, grouser, guide_horn])
 
-    # Single Printable Track Link + TPU Grouser Pad (for cloning 34x per side)
-    link = make_box_centered_xy(38.0, TRACK_W, 12.0, cx=0.0, cy=320.0, z0=-85.0)
-    hinge_f = make_cyl_y(6.0, 40.0, cx=19.0, cy=320.0, cz=-79.0)
-    hinge_r = make_cyl_y(6.0, 20.0, cx=-19.0, cy=345.0, cz=-79.0)
-    tpu_pad = make_box_centered_xy(22.0, TRACK_W - 6.0, 8.0, cx=0.0, cy=320.0, z0=-93.0)
-    add_part(doc, grp_tracks, "Printable_Track_Link_PETG", link.fuse(hinge_f).fuse(hinge_r), color=(0.9, 0.45, 0.1), printable=True)
-    add_part(doc, grp_tracks, "Printable_Track_Pad_TPU", tpu_pad, color=(0.15, 0.15, 0.15), printable=True)
+        for (px, pz, tx, tz) in path_samples:
+            ang_deg = -math.degrees(math.atan2(tz, tx))
+            # Offset outward along normal (-tz, tx) by 4 mm so inner face rides on rollers
+            nx, nz = -tz, tx
+            l_copy = proto_link.copy()
+            l_copy.Placement = App.Placement(
+                App.Vector(px + nx * 4.0, ty, pz + nz * 4.0),
+                App.Rotation(App.Vector(0, 1, 0), ang_deg)
+            )
+            link_solids.append(l_copy)
+
+        add_part(doc, grp_tracks, f"Track_Belt_Loop_{side}", Part.makeCompound(link_solids), color=(0.13, 0.14, 0.15), printable=False)
+
+    # 6. Single Detailed Printable Track Link (PETG) + TPU Grouser Pad (Ø4.2 pin bores + 2x Ø5.6 M4 insert pockets)
+    link_body = make_box_centered_xy(36.0, TRACK_W, 10.0, cx=0.0, cy=330.0, z0=-88.0)
+    hinge_f = make_cyl_y(6.8, 42.0, cx=19.0, cy=330.0, cz=-83.0)
+    hinge_r1 = make_cyl_y(6.8, 18.0, cx=-19.0, cy=358.0, cz=-83.0)
+    hinge_r2 = make_cyl_y(6.8, 18.0, cx=-19.0, cy=302.0, cz=-83.0)
+    horn = make_box_centered_xy(20.0, 12.0, 16.0, cx=0.0, cy=330.0, z0=-78.0)
+    ins_boss1 = make_cyl_z(5.0, 3.0, cx=0.0, cy=352.0, z0=-78.0)
+    ins_boss2 = make_cyl_z(5.0, 3.0, cx=0.0, cy=308.0, z0=-78.0)
+    link_cuts = [
+        make_cyl_y(2.1, 46.0, cx=19.0, cy=330.0, cz=-83.0),
+        make_cyl_y(2.1, TRACK_W + 4.0, cx=-19.0, cy=330.0, cz=-83.0),
+        make_cyl_z(INS_M4_D / 2.0, INS_M4_DEPTH + 1.0, cx=0.0, cy=352.0, z0=-88.5),
+        make_cyl_z(INS_M4_D / 2.0, INS_M4_DEPTH + 1.0, cx=0.0, cy=308.0, z0=-88.5),
+    ]
+    link_full = link_body.fuse(hinge_f).fuse(hinge_r1).fuse(hinge_r2).fuse(horn).fuse(ins_boss1).fuse(ins_boss2).cut(Part.makeCompound(link_cuts))
+
+    tpu_base = make_box_centered_xy(28.0, TRACK_W - 6.0, 5.0, cx=0.0, cy=330.0, z0=-93.0)
+    tpu_bar = make_box_centered_xy(14.0, TRACK_W - 10.0, 6.0, cx=0.0, cy=330.0, z0=-99.0)
+    tpu_cuts = [
+        make_cyl_z(HOLE_M4 / 2.0, 14.0, cx=0.0, cy=352.0, z0=-100.0),
+        make_cyl_z(HOLE_M4 / 2.0, 14.0, cx=0.0, cy=308.0, z0=-100.0),
+    ]
+    add_part(doc, grp_tracks, "Printable_Track_Link_PETG", link_full, color=(0.92, 0.44, 0.08), printable=True)
+    add_part(doc, grp_tracks, "Printable_Track_Pad_TPU", tpu_base.fuse(tpu_bar).cut(Part.makeCompound(tpu_cuts)), color=(0.15, 0.15, 0.16), printable=True)
 
 
 def build_battery_and_electronics(doc, grp_elec):
-    # 1. LiFePO4 24V (8S) 30Ah Battery Pack in Hull_Center
+    # 1. LiFePO4 24V (8S) 30Ah Battery Pack with Busbars & Strap Cradle
     bat = make_box_centered_xy(BAT_L, BAT_W, BAT_H, cx=0.0, cy=0.0, z0=HULL_FLOOR + 6.0)
-    add_part(doc, grp_elec, "Battery_LiFePO4_24V_30Ah", bat, color=(0.1, 0.45, 0.8), printable=False)
+    term_pos = make_cyl_z(8.0, 14.0, cx=55.0, cy=55.0, z0=HULL_FLOOR + 6.0 + BAT_H)
+    term_neg = make_cyl_z(8.0, 14.0, cx=55.0, cy=-55.0, z0=HULL_FLOOR + 6.0 + BAT_H)
+    busbar = make_box_centered_xy(18.0, 120.0, 4.0, cx=45.0, cy=0.0, z0=HULL_FLOOR + 6.0 + BAT_H)
+    add_part(doc, grp_elec, "Battery_LiFePO4_24V_30Ah", bat.fuse(term_pos).fuse(term_neg).fuse(busbar), color=(0.08, 0.42, 0.78), printable=False)
 
-    # Printable Battery Retention Tray
-    tray = make_box_centered_xy(BAT_L + 12.0, BAT_W + 12.0, 25.0, cx=0.0, cy=0.0, z0=HULL_FLOOR)
-    tray_cut = make_box_centered_xy(BAT_L + 2.0, BAT_W + 2.0, 25.0, cx=0.0, cy=0.0, z0=HULL_FLOOR + 4.0)
-    add_part(doc, grp_elec, "Battery_Tray_Printable", tray.cut(tray_cut), color=(0.25, 0.55, 0.85), printable=True)
+    tray = make_box_centered_xy(BAT_L + 14.0, BAT_W + 14.0, 28.0, cx=0.0, cy=0.0, z0=HULL_FLOOR)
+    tray_cuts = [make_box_centered_xy(BAT_L + 2.0, BAT_W + 2.0, 28.0, cx=0.0, cy=0.0, z0=HULL_FLOOR + 4.0)]
+    for bx in (-95.0, 95.0):
+        for by in (-72.0, 72.0):
+            tray_cuts.append(make_cyl_z(HOLE_M4 / 2.0, 8.0, cx=bx, cy=by, z0=HULL_FLOOR - 1.0))
+    for sgn in (1, -1):
+        for sx in (-60.0, 60.0):
+            tray_cuts.append(make_box_centered_xy(28.0, 12.0, 6.0, cx=sx, cy=sgn * (BAT_W / 2.0 + 4.0), z0=HULL_FLOOR + 14.0))
+    add_part(doc, grp_elec, "Battery_Tray_Printable", tray.cut(Part.makeCompound(tray_cuts)), color=(0.22, 0.52, 0.82), printable=True)
 
-    # 2. Dual VESC Motor Controllers (Hull_Rear, upper deck)
-    vesc_l = make_box_centered_xy(100.0, 60.0, 22.0, cx=-200.0, cy=45.0, z0=105.0)
-    vesc_r = make_box_centered_xy(100.0, 60.0, 22.0, cx=-200.0, cy=-45.0, z0=105.0)
-    add_part(doc, grp_elec, "VESC_Controller_L", vesc_l, color=(0.1, 0.6, 0.25), printable=False)
-    add_part(doc, grp_elec, "VESC_Controller_R", vesc_r, color=(0.1, 0.6, 0.25), printable=False)
+    # 2. Dual VESC with Finned Aluminum Heatsink (Hull_Rear)
+    for side, cy in [("L", 45.0), ("R", -45.0)]:
+        pcb = make_box_centered_xy(98.0, 58.0, 14.0, cx=-195.0, cy=cy, z0=102.0)
+        fins = [make_box_centered_xy(96.0, 3.0, 10.0, cx=-195.0, cy=cy - 24.0 + i * 8.0, z0=116.0) for i in range(7)]
+        vesc = Part.makeCompound([pcb] + fins)
+        add_part(doc, grp_elec, f"VESC_Controller_{side}", vesc, color=(0.12, 0.55, 0.25), printable=False)
 
-    # 3. Compute & Flight/Rover Controller (Hull_Front)
-    jetson = make_box_centered_xy(100.0, 80.0, 32.0, cx=165.0, cy=35.0, z0=20.0)
-    esp_pixhawk = make_box_centered_xy(75.0, 50.0, 20.0, cx=165.0, cy=-55.0, z0=20.0)
+    # 3. Jetson Orin Nano (heatsink + fan), Pixhawk/ESP32, DC-DC (Hull_Front)
+    jetson_pcb = make_box_centered_xy(100.0, 80.0, 16.0, cx=165.0, cy=38.0, z0=20.0)
+    jetson_hs = make_box_centered_xy(65.0, 65.0, 16.0, cx=165.0, cy=38.0, z0=36.0)
+    jetson_fan = make_cyl_z(24.0, 8.0, cx=165.0, cy=38.0, z0=52.0)
+    add_part(doc, grp_elec, "Compute_Jetson_Orin_Nano", jetson_pcb.fuse(jetson_hs).fuse(jetson_fan), color=(0.15, 0.55, 0.20), printable=False)
+
+    esp_pix = make_box_centered_xy(75.0, 50.0, 22.0, cx=165.0, cy=-55.0, z0=20.0)
     dcdc = make_box_centered_xy(75.0, 50.0, 25.0, cx=165.0, cy=0.0, z0=85.0)
-    add_part(doc, grp_elec, "Compute_Jetson_Orin_Nano", jetson, color=(0.15, 0.55, 0.2), printable=False)
-    add_part(doc, grp_elec, "Controller_ESP32_Pixhawk", esp_pixhawk, color=(0.2, 0.2, 0.65), printable=False)
-    add_part(doc, grp_elec, "DCDC_24V_to_12V_5V", dcdc, color=(0.55, 0.55, 0.58), printable=False)
+    add_part(doc, grp_elec, "Controller_ESP32_Pixhawk", esp_pix, color=(0.20, 0.22, 0.68), printable=False)
+    add_part(doc, grp_elec, "DCDC_24V_to_12V_5V", dcdc, color=(0.55, 0.57, 0.60), printable=False)
 
-    # Printable Electronics Deck Plate (Front)
-    elec_plate = make_box_centered_xy(150.0, 210.0, 6.0, cx=170.0, cy=0.0, z0=14.0)
-    add_part(doc, grp_elec, "Electronics_Deck_Front", elec_plate, color=(0.25, 0.55, 0.85), printable=True)
+    elec_plate = make_box_centered_xy(120.0, 180.0, 7.0, cx=160.0, cy=0.0, z0=13.0)
+    ed_cuts = []
+    for dx in (-50.0, 50.0):
+        for dy in (-80.0, 80.0):
+            ed_cuts.append(make_cyl_z(HOLE_M4 / 2.0, 10.0, cx=160.0 + dx, cy=dy, z0=12.0))
+    # M3 insert pockets (Ø4.0 mm, depth 6.0 mm) for Jetson, Pixhawk, DC-DC standoffs
+    for (mx, my) in [(160.0 + sx, 38.0 + sy) for sx in (-43.0, 43.0) for sy in (-29.0, 29.0)] + \
+                    [(160.0 + sx, -55.0 + sy) for sx in (-27.5, 27.5) for sy in (-17.5, 17.5)] + \
+                    [(160.0 + sx, sy) for sx in (-30.0, 30.0) for sy in (-17.5, 17.5)]:
+        ed_cuts.append(make_cyl_z(INS_M3_D / 2.0, INS_M3_DEPTH + 0.5, cx=mx, cy=my, z0=20.0 - INS_M3_DEPTH))
+    add_part(doc, grp_elec, "Electronics_Deck_Front", elec_plate.cut(Part.makeCompound(ed_cuts)), color=(0.22, 0.52, 0.82), printable=True)
+
+    # 4. Main Rotary Battery Cutoff Switch + 100A Breaker (Rear Panel, X < -270)
+    cutoff_body = make_cyl_x(20.0, 22.0, cx=-282.0, cy=-35.0, cz=110.0)
+    cutoff_key = make_box_centered_xy(26.0, 10.0, 28.0, cx=-294.0, cy=-35.0, z0=102.0)
+    breaker = make_box_centered_xy(22.0, 42.0, 56.0, cx=-282.0, cy=35.0, z0=86.0)
+    add_part(doc, grp_elec, "Main_Cutoff_Switch", cutoff_body.fuse(cutoff_key), color=(0.85, 0.12, 0.12), printable=False)
+    add_part(doc, grp_elec, "Breaker_100A", breaker, color=(0.15, 0.15, 0.16), printable=False)
 
 
 def build_camera_360_mast(doc, grp_cam):
-    # Mast Base Flange (mounts on Lid_Center)
-    base = Part.makeCylinder(36.0, 14.0, App.Vector(MAST_X, 0.0, MAST_Z_BASE), App.Vector(0, 0, 1))
-    mast = Part.makeCylinder(18.0, MAST_H, App.Vector(MAST_X, 0.0, MAST_Z_BASE + 14.0), App.Vector(0, 0, 1))
-    add_part(doc, grp_cam, "Camera_Mast_Base", base, color=(0.25, 0.55, 0.85), printable=True)
-    add_part(doc, grp_cam, "Camera_Mast_Tube", mast, color=(0.2, 0.22, 0.25), printable=True)
+    # 1. Vibration-damping Mast Base + Tapered/Ribbed Mast (4x Ø4.5 mm mounting holes)
+    base = make_cyl_z(40.0, 14.0, cx=MAST_X, cy=0.0, z0=MAST_Z_BASE)
+    base_holes = [make_cyl_z(HOLE_M4 / 2.0, 18.0, cx=MAST_X + dx, cy=dy, z0=MAST_Z_BASE - 2.0)
+                  for dx in (-21.2, 21.2) for dy in (-21.2, 21.2)]
+    base = base.cut(Part.makeCompound(base_holes))
+    mast = Part.makeCone(24.0, 17.0, MAST_H, App.Vector(MAST_X, 0.0, MAST_Z_BASE + 14.0), App.Vector(0, 0, 1))
+    rib_f = make_box_centered_xy(56.0, 8.0, 60.0, cx=MAST_X, cy=0.0, z0=MAST_Z_BASE + 14.0)
+    rib_s = make_box_centered_xy(8.0, 56.0, 60.0, cx=MAST_X, cy=0.0, z0=MAST_Z_BASE + 14.0)
+    add_part(doc, grp_cam, "Camera_Mast_Base", base, color=(0.22, 0.52, 0.82), printable=True)
+    add_part(doc, grp_cam, "Camera_Mast_Tube", mast.fuse(rib_f).fuse(rib_s), color=(0.18, 0.20, 0.24), printable=True)
 
+    # 2. Octagonal Armored Camera Turret (4 wide-angle fisheye lenses at 0/90/180/270 deg + visors)
     pod_z = MAST_Z_BASE + 14.0 + MAST_H
-    # 360 Camera Pod Housing (4 wide-angle cameras at 0, 90, 180, 270 deg)
-    pod_outer = Part.makeCylinder(CAM_POD_R, CAM_POD_H, App.Vector(MAST_X, 0.0, pod_z), App.Vector(0, 0, 1))
-    pod_inner = Part.makeCylinder(CAM_POD_R - 5.0, CAM_POD_H - 10.0, App.Vector(MAST_X, 0.0, pod_z + 5.0), App.Vector(0, 0, 1))
-    pod_shell = pod_outer.cut(pod_inner)
+    oct_out = [(MAST_X + CAM_POD_R * math.cos(math.radians(22.5 + 45 * i)),
+                CAM_POD_R * math.sin(math.radians(22.5 + 45 * i))) for i in range(8)]
+    oct_in = [(MAST_X + (CAM_POD_R - 7.0) * math.cos(math.radians(22.5 + 45 * i)),
+               (CAM_POD_R - 7.0) * math.sin(math.radians(22.5 + 45 * i))) for i in range(8)]
+    pod_shell = extrude_xy_profile(oct_out, pod_z, CAM_POD_H).cut(extrude_xy_profile(oct_in, pod_z + 6.0, CAM_POD_H - 12.0))
 
-    # Cut 4 lens apertures + place 4 wide-angle camera modules
     cam_z = pod_z + CAM_POD_H / 2.0
-    for idx, angle_deg in enumerate([0, 90, 180, 270]):
+    visors = []
+    for angle_deg in [0, 90, 180, 270]:
         rad = math.radians(angle_deg)
-        dx = math.cos(rad)
-        dy = math.sin(rad)
-
-        # Aperture hole in pod wall
-        hole = Part.makeCylinder(14.0, 30.0, App.Vector(MAST_X + dx * (CAM_POD_R - 15.0), dy * (CAM_POD_R - 15.0), cam_z), App.Vector(dx, dy, 0))
+        dx, dy = math.cos(rad), math.sin(rad)
+        hole = Part.makeCylinder(15.0, 32.0, App.Vector(MAST_X + dx * (CAM_POD_R - 18.0), dy * (CAM_POD_R - 18.0), cam_z), App.Vector(dx, dy, 0))
         pod_shell = pod_shell.cut(hole)
 
-        # Camera PCB + Fisheye Lens
-        pcb = Part.makeBox(8.0, 38.0, 38.0, App.Vector(-4.0, -19.0, -19.0))
-        lens = Part.makeCylinder(11.0, 18.0, App.Vector(4.0, 0.0, 0.0), App.Vector(1, 0, 0))
-        cam = pcb.fuse(lens)
-        cam.Placement = App.Placement(
-            App.Vector(MAST_X + dx * (CAM_POD_R - 18.0), dy * (CAM_POD_R - 18.0), cam_z),
+        # Protective visor hood
+        visor = make_box_centered_xy(22.0, 38.0, 8.0, cx=0.0, cy=0.0, z0=16.0)
+        visor.Placement = App.Placement(
+            App.Vector(MAST_X + dx * (CAM_POD_R - 2.0), dy * (CAM_POD_R - 2.0), cam_z),
             App.Rotation(App.Vector(0, 0, 1), angle_deg)
         )
-        add_part(doc, grp_cam, f"WideAngle_Cam_{angle_deg}deg", cam, color=(0.1, 0.1, 0.12), printable=False)
+        visors.append(visor)
 
-    add_part(doc, grp_cam, "Camera_360_Pod_Housing", pod_shell, color=(0.9, 0.45, 0.1), printable=True)
+        # Camera PCB + Fisheye Lens
+        pcb = make_box_centered_xy(8.0, 38.0, 38.0, cx=0.0, cy=0.0, z0=-19.0)
+        lens = Part.makeCylinder(12.0, 20.0, App.Vector(4.0, 0.0, 0.0), App.Vector(1, 0, 0))
+        cam = pcb.fuse(lens)
+        cam.Placement = App.Placement(
+            App.Vector(MAST_X + dx * (CAM_POD_R - 20.0), dy * (CAM_POD_R - 20.0), cam_z),
+            App.Rotation(App.Vector(0, 0, 1), angle_deg)
+        )
+        add_part(doc, grp_cam, f"WideAngle_Cam_{angle_deg}deg", cam, color=(0.08, 0.08, 0.10), printable=False)
 
-    # Top Protective Rain/Snow Cap
-    cap = Part.makeCone(CAM_POD_R + 18.0, 20.0, 22.0, App.Vector(MAST_X, 0.0, pod_z + CAM_POD_H), App.Vector(0, 0, 1))
-    add_part(doc, grp_cam, "Camera_360_Rain_Cap", cap, color=(0.18, 0.22, 0.28), printable=True)
+    pod_shell = pod_shell.fuse(Part.makeCompound(visors))
+    # 4x Ø4.0 mm M3 rain-cap insert pockets on top rim + camera mounting holes
+    pod_holes = []
+    for ang_d in [45, 135, 225, 315]:
+        ar = math.radians(ang_d)
+        pod_holes.append(make_cyl_z(INS_M3_D / 2.0, INS_M3_DEPTH + 1.0,
+                                    cx=MAST_X + (CAM_POD_R - 3.5) * math.cos(ar),
+                                    cy=(CAM_POD_R - 3.5) * math.sin(ar),
+                                    z0=pod_z + CAM_POD_H - INS_M3_DEPTH))
+    for angle_deg in [0, 90, 180, 270]:
+        rad = math.radians(angle_deg)
+        dx, dy = math.cos(rad), math.sin(rad)
+        tx, ty_v = -dy, dx
+        for s_t in (-14.0, 14.0):
+            for s_z in (-14.0, 14.0):
+                px = MAST_X + dx * (CAM_POD_R - 12.0) + tx * s_t
+                py = dy * (CAM_POD_R - 12.0) + ty_v * s_t
+                pod_holes.append(Part.makeCylinder(1.25, 24.0, App.Vector(px, py, cam_z + s_z), App.Vector(dx, dy, 0)))
+    pod_shell = pod_shell.cut(Part.makeCompound(pod_holes))
+    add_part(doc, grp_cam, "Camera_360_Pod_Housing", pod_shell, color=(0.92, 0.44, 0.08), printable=True)
+
+    # 3. Sloped Storm Cap
+    cap_bot = [(MAST_X + (CAM_POD_R + 14.0) * math.cos(math.radians(22.5 + 45 * i)),
+                (CAM_POD_R + 14.0) * math.sin(math.radians(22.5 + 45 * i))) for i in range(8)]
+    cap_top = [(MAST_X + 22.0 * math.cos(math.radians(22.5 + 45 * i)),
+                22.0 * math.sin(math.radians(22.5 + 45 * i))) for i in range(8)]
+    w_bot = Part.makePolygon([App.Vector(x, y, pod_z + CAM_POD_H) for (x, y) in cap_bot] + [App.Vector(cap_bot[0][0], cap_bot[0][1], pod_z + CAM_POD_H)])
+    w_top = Part.makePolygon([App.Vector(x, y, pod_z + CAM_POD_H + 24.0) for (x, y) in cap_top] + [App.Vector(cap_top[0][0], cap_top[0][1], pod_z + CAM_POD_H + 24.0)])
+    cap = Part.makeLoft([w_bot, w_top], True)
+    add_part(doc, grp_cam, "Camera_360_Rain_Cap", cap, color=(0.17, 0.20, 0.25), printable=True)
 
 
 def build_front_quick_hitch_and_plow(doc, grp_hitch):
-    # Front Bulkhead Hitch Mount Brackets
+    # 1. 4-Bar / Parallel-Link Quick-Hitch (X = 305..398, 0.0 mm^3 collision with Hull_Front)
+    qhp_holes = []
     for side, sgn in [("L", 1), ("R", -1)]:
-        ear = make_box_centered_xy(40.0, 16.0, 90.0, cx=285.0, cy=sgn * 75.0, z0=10.0)
-        add_part(doc, grp_hitch, f"Hitch_Ear_{side}", ear, color=(0.25, 0.55, 0.85), printable=True)
+        ear = make_box_centered_xy(40.0, 16.0, 95.0, cx=325.0, cy=sgn * 76.0, z0=10.0)
+        ear_cuts = [
+            make_cyl_y(PIN_8MM / 2.0, 24.0, cx=332.0, cy=sgn * 76.0, cz=90.0),
+            make_cyl_y(PIN_8MM / 2.0, 24.0, cx=332.0, cy=sgn * 76.0, cz=28.0),
+        ] + [make_cyl_y(HOLE_M6 / 2.0, 24.0, cx=313.0, cy=sgn * 76.0, cz=fz) for fz in (22.0, 46.0, 70.0, 94.0)]
+        upper_link = make_box_centered_xy(60.0, 12.0, 16.0, cx=355.0, cy=sgn * 76.0, z0=82.0).cut(
+            Part.makeCompound([make_cyl_y(PIN_8MM / 2.0, 20.0, cx=px, cy=sgn * 76.0, cz=90.0) for px in (332.0, 378.0)])
+        )
+        lower_link = make_box_centered_xy(60.0, 12.0, 16.0, cx=355.0, cy=sgn * 76.0, z0=20.0).cut(
+            Part.makeCompound([make_cyl_y(PIN_8MM / 2.0, 20.0, cx=px, cy=sgn * 76.0, cz=28.0) for px in (332.0, 378.0)])
+        )
+        pin_u_rear = make_cyl_y(4.0, 26.0, cx=332.0, cy=sgn * 76.0, cz=90.0)
+        pin_l_rear = make_cyl_y(4.0, 26.0, cx=332.0, cy=sgn * 76.0, cz=28.0)
+        pin_u_front = make_cyl_y(4.0, 26.0, cx=378.0, cy=sgn * 76.0, cz=90.0)
+        pin_l_front = make_cyl_y(4.0, 26.0, cx=378.0, cy=sgn * 76.0, cz=28.0)
+        qhp_holes.append(make_cyl_x(PIN_10MM / 2.0, 24.0, cx=390.0, cy=sgn * 76.0, cz=0.0))
+        add_part(doc, grp_hitch, f"Hitch_Ear_{side}", ear.cut(Part.makeCompound(ear_cuts)), color=(0.22, 0.52, 0.82), printable=True)
+        add_part(doc, grp_hitch, f"Hitch_Upper_Link_{side}", upper_link, color=(0.28, 0.32, 0.38), printable=True)
+        add_part(doc, grp_hitch, f"Hitch_Lower_Link_{side}", lower_link, color=(0.28, 0.32, 0.38), printable=True)
+        add_part(doc, grp_hitch, f"Hitch_Pins_{side}", Part.makeCompound([pin_u_rear, pin_l_rear, pin_u_front, pin_l_front]), color=(0.75, 0.77, 0.80), printable=False)
 
-    # Quick-Hitch Wedge Plate (Bobcat-style)
-    hitch_plate = make_box_centered_xy(14.0, 210.0, 130.0, cx=312.0, cy=0.0, z0=-10.0)
-    add_part(doc, grp_hitch, "Quick_Hitch_Plate", hitch_plate, color=(0.9, 0.45, 0.1), printable=True)
+    hitch_plate = make_box_centered_xy(16.0, 210.0, 130.0, cx=390.0, cy=0.0, z0=-10.0).cut(Part.makeCompound(qhp_holes))
+    add_part(doc, grp_hitch, "Quick_Hitch_Plate", hitch_plate, color=(0.92, 0.44, 0.08), printable=True)
 
-    # Lift Linear Actuator (24V, 100mm stroke)
-    act_body = Part.makeCylinder(18.0, 130.0, App.Vector(190.0, 0.0, 150.0), App.Vector(1, 0, -0.25))
-    act_rod = Part.makeCylinder(10.0, 90.0, App.Vector(250.0, 0.0, 135.0), App.Vector(1, 0, -0.25))
-    add_part(doc, grp_hitch, "Lift_Linear_Actuator", act_body.fuse(act_rod), color=(0.6, 0.62, 0.65), printable=False)
+    # External Actuator Clevis Bracket on Hull_Front top/glacis + Lift Linear Actuator
+    act_clevis = make_box_centered_xy(24.0, 32.0, 22.0, cx=280.0, cy=0.0, z0=165.5)
+    clevis_cuts = [make_cyl_y(PIN_8MM / 2.0, 38.0, cx=284.0, cy=0.0, cz=176.0)]
+    for cx_b in (273.0, 287.0):
+        for cy_b in (-10.0, 10.0):
+            clevis_cuts.append(make_cyl_z(HOLE_M5 / 2.0, 28.0, cx=cx_b, cy=cy_b, z0=163.0))
+    add_part(doc, grp_hitch, "Actuator_Clevis_Bracket", act_clevis.cut(Part.makeCompound(clevis_cuts)), color=(0.22, 0.52, 0.82), printable=True)
+    act_body = Part.makeCylinder(16.0, 72.0, App.Vector(284.0, 0.0, 176.0), App.Vector(1, 0, -0.52))
+    act_rod = Part.makeCylinder(9.0, 52.0, App.Vector(335.0, 0.0, 149.0), App.Vector(1, 0, -0.52))
+    add_part(doc, grp_hitch, "Lift_Linear_Actuator", act_body.fuse(act_rod), color=(0.60, 0.62, 0.65), printable=False)
 
-    # Front PTO Power Socket (XT60 + GX16)
-    pto_box = make_box_centered_xy(20.0, 45.0, 35.0, cx=275.0, cy=0.0, z0=105.0)
-    add_part(doc, grp_hitch, "Front_PTO_Connector_Port", pto_box, color=(0.95, 0.75, 0.1), printable=False)
+    # Front PTO Port cleanly outside front bulkhead face (X=305..327)
+    pto_box = make_box_centered_xy(22.0, 48.0, 36.0, cx=316.0, cy=0.0, z0=110.0)
+    add_part(doc, grp_hitch, "Front_PTO_Connector_Port", pto_box, color=(0.95, 0.75, 0.10), printable=False)
 
-    # Sample Attachment: Modular Snow Plow / Dozer Blade (split left/right for P2S <= 250 mm)
+    # 2. Curved Parabolic Snow Plow (X > 408, split L/R <= 240 mm with center-seam bolt flanges)
+    arc_pts = []
+    for i in range(9):
+        t = i / 8.0
+        z = -68.0 + t * 145.0
+        x = 454.0 - 42.0 * math.sin(t * math.pi * 0.85)
+        arc_pts.append((x, z))
+    for i in reversed(range(9)):
+        t = i / 8.0
+        z = -68.0 + t * 145.0
+        x = 454.0 - 42.0 * math.sin(t * math.pi * 0.85) - 10.0
+        arc_pts.append((x, z))
+
     for side, sgn in [("L", 1), ("R", -1)]:
-        blade = make_box_centered_xy(16.0, 240.0, 130.0, cx=355.0, cy=sgn * 121.0, z0=-65.0)
-        tpu_edge = make_box_centered_xy(18.0, 240.0, 20.0, cx=355.0, cy=sgn * 121.0, z0=-85.0)
-        rib = make_box_centered_xy(40.0, 12.0, 100.0, cx=335.0, cy=sgn * 65.0, z0=-45.0)
-        add_part(doc, grp_hitch, f"SnowPlow_Blade_{side}", blade.fuse(rib), color=(0.9, 0.45, 0.1), printable=True)
-        add_part(doc, grp_hitch, f"SnowPlow_Scraper_TPU_{side}", tpu_edge, color=(0.15, 0.15, 0.15), printable=True)
+        y0 = 1.0 if sgn > 0 else -241.0
+        blade_arc = extrude_xz_profile(arc_pts, y0, 240.0)
+        rib1 = make_box_centered_xy(35.0, 10.0, 110.0, cx=417.0, cy=sgn * 65.0, z0=-55.0)
+        rib2 = make_box_centered_xy(35.0, 10.0, 110.0, cx=417.0, cy=sgn * 185.0, z0=-55.0)
+        seam_flange = make_box_centered_xy(28.0, 12.0, 125.0, cx=418.0, cy=sgn * 7.0, z0=-62.0)
+        wing = make_box_centered_xy(55.0, 8.0, 145.0, cx=439.0, cy=sgn * 237.0, z0=-68.0)
+        blade_full = blade_arc.fuse(rib1).fuse(rib2).fuse(seam_flange).fuse(wing)
+        blade_cuts = [make_cyl_y(HOLE_M5 / 2.0, 20.0, cx=418.0, cy=sgn * 7.0, cz=bz) for bz in (-40.0, -10.0, 20.0, 50.0)]
+        tpu_edge = make_box_centered_xy(16.0, 240.0, 22.0, cx=449.0, cy=sgn * 121.0, z0=-88.0)
+        tpu_cuts = [make_cyl_x(HOLE_M4 / 2.0, 24.0, cx=449.0, cy=sgn * (35.0 + 55.0 * i), cz=-77.0) for i in range(4)]
+        blade_cuts += [make_cyl_x(HOLE_M4 / 2.0, 24.0, cx=449.0, cy=sgn * (35.0 + 55.0 * i), cz=-62.0) for i in range(4)]
+        add_part(doc, grp_hitch, f"SnowPlow_Blade_{side}", blade_full.cut(Part.makeCompound(blade_cuts)), color=(0.92, 0.44, 0.08), printable=True)
+        add_part(doc, grp_hitch, f"SnowPlow_Scraper_TPU_{side}", tpu_edge.cut(Part.makeCompound(tpu_cuts)), color=(0.14, 0.14, 0.16), printable=True)
 
 
 def build_attachment_sweeper(doc, grp_sweep, ox=650.0, oy=-380.0):
-    """Rotary Broom / Sweeper staged at (ox, oy)."""
-    # Quick-hitch adapter plate
-    plate = make_box_centered_xy(14.0, 200.0, 120.0, cx=ox - 90.0, cy=oy, z0=-15.0)
-    arms = make_box_centered_xy(80.0, 160.0, 20.0, cx=ox - 45.0, cy=oy, z0=20.0)
-    add_part(doc, grp_sweep, "Sweeper_Hitch_Mount", plate.fuse(arms), color=(0.25, 0.55, 0.85), printable=True)
+    plate = make_box_centered_xy(14.0, 200.0, 120.0, cx=ox - 95.0, cy=oy, z0=-15.0)
+    arms = make_box_centered_xy(85.0, 160.0, 20.0, cx=ox - 48.0, cy=oy, z0=20.0)
+    add_part(doc, grp_sweep, "Sweeper_Hitch_Mount", plate.fuse(arms), color=(0.22, 0.52, 0.82), printable=True)
 
-    # Brush roller core & bristle cylinder (split L/R <= 230 mm each)
+    # Curved wrap-around debris hood profile in XZ
+    hood_pts = []
+    for i in range(11):
+        ang = math.radians(15.0 + 150.0 * (i / 10.0))
+        hood_pts.append((ox + 20.0 + 92.0 * math.cos(ang), -20.0 + 92.0 * math.sin(ang)))
+    for i in reversed(range(11)):
+        ang = math.radians(15.0 + 150.0 * (i / 10.0))
+        hood_pts.append((ox + 20.0 + 84.0 * math.cos(ang), -20.0 + 84.0 * math.sin(ang)))
+
     for side, sgn in [("L", 1), ("R", -1)]:
-        cy = oy + sgn * 116.0
-        core = make_cyl_y(32.0, 228.0, cx=ox + 20.0, cy=cy, cz=-20.0)
-        bristles = make_cyl_y(75.0, 228.0, cx=ox + 20.0, cy=cy, cz=-20.0)
-        guard = make_box_centered_xy(170.0, 230.0, 10.0, cx=ox + 20.0, cy=cy, z0=62.0)
-        add_part(doc, grp_sweep, f"Sweeper_Core_{side}", core, color=(0.9, 0.45, 0.1), printable=True)
-        add_part(doc, grp_sweep, f"Sweeper_Bristles_{side}", bristles, color=(0.85, 0.72, 0.15), transparency=30, printable=False)
-        add_part(doc, grp_sweep, f"Sweeper_Guard_{side}", guard, color=(0.18, 0.22, 0.28), printable=True)
+        cy = oy + sgn * 118.0
+        y0 = oy + 2.0 if sgn > 0 else oy - 234.0
+        core = make_cyl_y(30.0, 230.0, cx=ox + 20.0, cy=cy, cz=-20.0)
+        hood = extrude_xz_profile(hood_pts, y0, 232.0)
+        cheek = make_cyl_y(92.0, 8.0, cx=ox + 20.0, cy=oy + sgn * 234.0, cz=-20.0)
+        sw_flange = make_box_centered_xy(26.0, 8.0, 26.0, cx=ox + 20.0, cy=oy + sgn * 6.0, z0=58.0)
+        sw_flange_b = make_box_centered_xy(26.0, 8.0, 26.0, cx=ox - 62.0, cy=oy + sgn * 6.0, z0=2.0)
+        sw_holes = [
+            make_cyl_y(HOLE_M5 / 2.0, 14.0, cx=ox + 12.0, cy=oy + sgn * 6.0, cz=70.0),
+            make_cyl_y(HOLE_M5 / 2.0, 14.0, cx=ox + 28.0, cy=oy + sgn * 6.0, cz=70.0),
+            make_cyl_y(HOLE_M5 / 2.0, 14.0, cx=ox - 62.0, cy=oy + sgn * 6.0, cz=8.0),
+            make_cyl_y(HOLE_M5 / 2.0, 14.0, cx=ox - 62.0, cy=oy + sgn * 6.0, cz=22.0),
+        ]
+        castor = make_cyl_y(24.0, 20.0, cx=ox - 55.0, cy=oy + sgn * 210.0, cz=-66.0)
+        add_part(doc, grp_sweep, f"Sweeper_Core_{side}", core, color=(0.92, 0.44, 0.08), printable=True)
+        add_part(doc, grp_sweep, f"Sweeper_Guard_{side}", hood.fuse(cheek).fuse(sw_flange).fuse(sw_flange_b).cut(Part.makeCompound(sw_holes)), color=(0.17, 0.20, 0.25), printable=True)
+        add_part(doc, grp_sweep, f"Sweeper_Castor_{side}", castor, color=(0.15, 0.15, 0.16), printable=True)
 
-    # Side drive motor (BLDC 5065) + belt cover
-    motor = make_cyl_y(25.0, 65.0, cx=ox - 10.0, cy=oy + 245.0, cz=45.0)
-    belt_cov = make_box_centered_xy(75.0, 24.0, 110.0, cx=ox + 5.0, cy=oy + 240.0, z0=-35.0)
+        # Helical bristle rows/tufts
+        tufts = []
+        for k in range(18):
+            y_pos = cy - 108.0 + k * 12.5
+            for r_i in range(4):
+                ang = k * 0.45 + r_i * (math.pi / 2.0)
+                bx = ox + 20.0 + 52.0 * math.cos(ang)
+                bz = -20.0 + 52.0 * math.sin(ang)
+                tufts.append(Part.makeCylinder(8.0, 48.0, App.Vector(ox + 20.0 + 28.0 * math.cos(ang), y_pos, -20.0 + 28.0 * math.sin(ang)),
+                                               App.Vector(math.cos(ang), 0, math.sin(ang))))
+        add_part(doc, grp_sweep, f"Sweeper_Bristles_{side}", Part.makeCompound(tufts), color=(0.86, 0.72, 0.14), printable=False)
+
+    motor = make_cyl_y(25.0, 65.0, cx=ox - 10.0, cy=oy + 252.0, cz=45.0)
+    belt_cov = make_box_centered_xy(75.0, 24.0, 110.0, cx=ox + 5.0, cy=oy + 245.0, z0=-35.0)
     add_part(doc, grp_sweep, "Sweeper_Drive_Motor", motor, color=(0.15, 0.15, 0.18), printable=False)
-    add_part(doc, grp_sweep, "Sweeper_Belt_Cover", belt_cov, color=(0.9, 0.45, 0.1), printable=True)
+    add_part(doc, grp_sweep, "Sweeper_Belt_Cover", belt_cov, color=(0.92, 0.44, 0.08), printable=True)
 
 
 def build_attachment_snowblower(doc, grp_snow, ox=650.0, oy=0.0):
-    """Single-stage Auger Snowblower staged at (ox, oy)."""
-    plate = make_box_centered_xy(14.0, 200.0, 120.0, cx=ox - 100.0, cy=oy, z0=-15.0)
-    add_part(doc, grp_snow, "Snowblower_Hitch_Mount", plate, color=(0.25, 0.55, 0.85), printable=True)
+    plate = make_box_centered_xy(14.0, 200.0, 120.0, cx=ox - 105.0, cy=oy, z0=-15.0)
+    add_part(doc, grp_snow, "Snowblower_Hitch_Mount", plate, color=(0.22, 0.52, 0.82), printable=True)
 
-    # Auger Housing (split L/R, each 240 mm wide)
+    # Curved intake scoop profile in XZ
+    scoop_pts = []
+    for i in range(11):
+        ang = math.radians(75.0 + 185.0 * (i / 10.0))
+        scoop_pts.append((ox - 5.0 + 88.0 * math.cos(ang), -5.0 + 88.0 * math.sin(ang)))
+    for i in reversed(range(11)):
+        ang = math.radians(75.0 + 185.0 * (i / 10.0))
+        scoop_pts.append((ox - 5.0 + 80.0 * math.cos(ang), -5.0 + 80.0 * math.sin(ang)))
+
     for side, sgn in [("L", 1), ("R", -1)]:
         cy = oy + sgn * 121.0
-        back = make_box_centered_xy(12.0, 240.0, 165.0, cx=ox - 85.0, cy=cy, z0=-80.0)
-        top_sh = make_box_centered_xy(150.0, 240.0, 10.0, cx=ox - 10.0, cy=cy, z0=75.0)
-        side_wall = make_box_centered_xy(150.0, 10.0, 165.0, cx=ox - 10.0, cy=oy + sgn * 236.0, z0=-80.0)
-        lip = make_box_centered_xy(35.0, 240.0, 8.0, cx=ox + 50.0, cy=cy, z0=-85.0)
-        housing = back.fuse(top_sh).fuse(side_wall).fuse(lip)
-        add_part(doc, grp_snow, f"Snowblower_Housing_{side}", housing, color=(0.9, 0.45, 0.1), printable=True)
+        y0 = oy + 1.0 if sgn > 0 else oy - 241.0
+        scoop = extrude_xz_profile(scoop_pts, y0, 240.0)
+        cheek = make_box_centered_xy(145.0, 10.0, 175.0, cx=ox - 10.0, cy=oy + sgn * 236.0, z0=-90.0)
+        sb_flange = make_box_centered_xy(18.0, 10.0, 140.0, cx=ox - 84.0, cy=oy + sgn * 6.0, z0=-75.0)
+        sb_holes = [make_cyl_y(HOLE_M5 / 2.0, 16.0, cx=ox - 84.0, cy=oy + sgn * 6.0, cz=bz) for bz in (-55.0, -20.0, 15.0, 50.0)]
+        scraper = make_box_centered_xy(32.0, 240.0, 8.0, cx=ox + 58.0, cy=cy, z0=-92.0)
+        scr_holes = [make_cyl_z(HOLE_M4 / 2.0, 14.0, cx=ox + 58.0, cy=oy + sgn * (35.0 + 55.0 * i), z0=-95.0) for i in range(4)]
+        add_part(doc, grp_snow, f"Snowblower_Housing_{side}", scoop.fuse(cheek).fuse(sb_flange).cut(Part.makeCompound(sb_holes)), color=(0.92, 0.44, 0.08), printable=True)
+        add_part(doc, grp_snow, f"Snowblower_Scraper_{side}", scraper.cut(Part.makeCompound(scr_holes)), color=(0.72, 0.74, 0.78), printable=True)
 
-        # Auger drum + paddles
-        auger_shaft = make_cyl_y(20.0, 230.0, cx=ox - 5.0, cy=cy, cz=-10.0)
-        add_part(doc, grp_snow, f"Snowblower_Auger_{side}", auger_shaft, color=(0.25, 0.55, 0.85), printable=True)
-        for p in range(4):
-            px = cy - 90.0 + p * 60.0
-            paddle = make_box_centered_xy(110.0, 14.0, 110.0, cx=ox - 5.0, cy=px, z0=-65.0)
-            add_part(doc, grp_snow, f"Snowblower_Paddle_{side}_{p+1}", paddle, color=(0.15, 0.15, 0.15), printable=True)
+        # Helical Ribbon Auger (angled segmented flights around auger shaft)
+        shaft = make_cyl_y(18.0, 232.0, cx=ox - 5.0, cy=cy, cz=-5.0)
+        flights = []
+        for k in range(14):
+            y_pos = cy - 105.0 + k * 16.0
+            ang_deg = sgn * k * 28.0
+            fl = make_box_centered_xy(115.0, 8.0, 18.0, cx=0.0, cy=0.0, z0=-9.0)
+            fl.Placement = App.Placement(App.Vector(ox - 5.0, y_pos, -5.0), App.Rotation(App.Vector(0, 1, 0), ang_deg))
+            flights.append(fl)
+        auger = shaft.fuse(Part.makeCompound(flights))
+        add_part(doc, grp_snow, f"Snowblower_Auger_{side}", auger, color=(0.22, 0.52, 0.82), printable=True)
 
-    # Discharge Chute + Deflector Hood
-    chute = Part.makeCylinder(48.0, 160.0, App.Vector(ox - 25.0, oy, 85.0), App.Vector(0, 0, 1))
-    chute_in = Part.makeCylinder(42.0, 165.0, App.Vector(ox - 25.0, oy, 83.0), App.Vector(0, 0, 1))
-    hood = make_box_centered_xy(105.0, 100.0, 45.0, cx=ox - 5.0, cy=oy, z0=235.0)
-    add_part(doc, grp_snow, "Snowblower_Chute", chute.cut(chute_in), color=(0.18, 0.22, 0.28), printable=True)
-    add_part(doc, grp_snow, "Snowblower_Chute_Hood", hood, color=(0.9, 0.45, 0.1), printable=True)
+    # Central Impeller Fan Drum + Tapered 2-Stage Discharge Chute + Deflector Hood
+    imp_drum = make_cyl_x(46.0, 38.0, cx=ox - 55.0, cy=oy, cz=10.0)
+    add_part(doc, grp_snow, "Snowblower_Impeller", imp_drum, color=(0.25, 0.28, 0.32), printable=True)
 
-    # Drive Motor (BLDC 6374)
+    chute_out = Part.makeCone(50.0, 38.0, 165.0, App.Vector(ox - 45.0, oy, 80.0), App.Vector(0, 0, 1))
+    chute_in = Part.makeCone(44.0, 32.0, 169.0, App.Vector(ox - 45.0, oy, 78.0), App.Vector(0, 0, 1))
+    hood = make_box_centered_xy(95.0, 88.0, 42.0, cx=ox - 25.0, cy=oy, z0=238.0)
+    add_part(doc, grp_snow, "Snowblower_Chute", chute_out.cut(chute_in), color=(0.17, 0.20, 0.25), printable=True)
+    add_part(doc, grp_snow, "Snowblower_Chute_Hood", hood, color=(0.92, 0.44, 0.08), printable=True)
+
     motor = make_cyl_y(32.0, 74.0, cx=ox - 50.0, cy=oy - 255.0, cz=40.0)
     add_part(doc, grp_snow, "Snowblower_Drive_Motor", motor, color=(0.15, 0.15, 0.18), printable=False)
 
 
 def build_attachment_mower(doc, grp_mower, ox=650.0, oy=380.0):
-    """Dual-Spindle Rotary Lawn Mower staged at (ox, oy)."""
-    plate = make_box_centered_xy(14.0, 200.0, 120.0, cx=ox - 135.0, cy=oy, z0=-15.0)
-    arms = make_box_centered_xy(70.0, 160.0, 16.0, cx=ox - 100.0, cy=oy, z0=-10.0)
-    add_part(doc, grp_mower, "Mower_Hitch_Mount", plate.fuse(arms), color=(0.25, 0.55, 0.85), printable=True)
+    plate = make_box_centered_xy(14.0, 200.0, 120.0, cx=ox - 140.0, cy=oy, z0=-15.0)
+    arms = make_box_centered_xy(75.0, 160.0, 16.0, cx=ox - 102.0, cy=oy, z0=-10.0)
+    add_part(doc, grp_mower, "Mower_Hitch_Mount", plate.fuse(arms), color=(0.22, 0.52, 0.82), printable=True)
 
-    # 2-Piece Mower Deck (L/R, each 240x240 mm) + Spindle Motors + Cutting Discs
     for side, sgn in [("L", 1), ("R", -1)]:
         cy = oy + sgn * 121.0
-        deck_top = make_box_centered_xy(235.0, 240.0, 8.0, cx=ox, cy=cy, z0=-12.0)
-        skirt_f = make_box_centered_xy(8.0, 240.0, 48.0, cx=ox + 114.0, cy=cy, z0=-56.0)
-        skirt_r = make_box_centered_xy(8.0, 240.0, 48.0, cx=ox - 114.0, cy=cy, z0=-56.0)
-        skirt_s = make_box_centered_xy(235.0, 8.0, 48.0, cx=ox, cy=oy + sgn * 237.0, z0=-56.0)
-        add_part(doc, grp_mower, f"Mower_Deck_{side}", deck_top.fuse(skirt_f).fuse(skirt_r).fuse(skirt_s), color=(0.15, 0.55, 0.25), printable=True)
+        # Chamfered/Stamped-style 2-piece baffled mower deck
+        deck_top = make_box_centered_xy(236.0, 240.0, 10.0, cx=ox, cy=cy, z0=-12.0)
+        baffle = make_cyl_z(112.0, 44.0, cx=ox, cy=cy, z0=-54.0).cut(make_cyl_z(106.0, 48.0, cx=ox, cy=cy, z0=-56.0))
+        skirt_f = make_box_centered_xy(8.0, 240.0, 46.0, cx=ox + 114.0, cy=cy, z0=-54.0)
+        skirt_r = make_box_centered_xy(8.0, 240.0, 46.0, cx=ox - 114.0, cy=cy, z0=-54.0)
+        skirt_s = make_box_centered_xy(236.0, 8.0, 46.0, cx=ox, cy=oy + sgn * 237.0, z0=-54.0)
+        md_flange = make_box_centered_xy(210.0, 8.0, 18.0, cx=ox, cy=oy + sgn * 5.0, z0=-28.0)
+        md_holes = [make_cyl_y(HOLE_M5 / 2.0, 16.0, cx=ox + mx, cy=oy + sgn * 5.0, cz=-20.0) for mx in (-75.0, -25.0, 25.0, 75.0)]
+        deck_full = deck_top.fuse(baffle).fuse(skirt_f).fuse(skirt_r).fuse(skirt_s).fuse(md_flange).cut(Part.makeCompound(md_holes))
+        if sgn < 0:
+            # Cut discharge opening on right skirt & add bolt-on discharge chute
+            opening = make_box_centered_xy(86.0, 20.0, 32.0, cx=ox, cy=oy - 237.0, z0=-52.0)
+            deck_full = deck_full.cut(opening)
+            chute = make_box_centered_xy(90.0, 48.0, 36.0, cx=ox, cy=oy - 262.0, z0=-50.0)
+            add_part(doc, grp_mower, "Mower_Discharge_Chute", chute, color=(0.17, 0.20, 0.25), printable=True)
+        add_part(doc, grp_mower, f"Mower_Deck_{side}", deck_full, color=(0.14, 0.54, 0.24), printable=True)
 
-        # Spindle BLDC Motor
-        spindle = Part.makeCylinder(25.0, 55.0, App.Vector(ox, cy, -4.0), App.Vector(0, 0, 1))
+        # Finned BLDC Spindle Motor
+        spindle = make_cyl_z(26.0, 56.0, cx=ox, cy=cy, z0=-2.0)
         add_part(doc, grp_mower, f"Mower_Spindle_Motor_{side}", spindle, color=(0.15, 0.15, 0.18), printable=False)
 
-        # Cutting Disc + Anti-Scalp Front Caster Wheel
-        disc = Part.makeCylinder(105.0, 6.0, App.Vector(ox, cy, -48.0), App.Vector(0, 0, 1))
-        caster = make_cyl_y(25.0, 22.0, cx=ox + 135.0, cy=oy + sgn * 190.0, cz=-60.0)
-        add_part(doc, grp_mower, f"Mower_Cutting_Disc_{side}", disc, color=(0.75, 0.78, 0.82), printable=True)
-        add_part(doc, grp_mower, f"Mower_Gauge_Wheel_{side}", caster, color=(0.15, 0.15, 0.15), printable=True)
+        # Cutter Bar with Pivoting Swing-Back Blades
+        bar = make_box_centered_xy(165.0, 24.0, 6.0, cx=ox, cy=cy, z0=-46.0)
+        bl1 = make_box_centered_xy(42.0, 18.0, 3.0, cx=ox + 90.0, cy=cy, z0=-48.0)
+        bl2 = make_box_centered_xy(42.0, 18.0, 3.0, cx=ox - 90.0, cy=cy, z0=-48.0)
+        add_part(doc, grp_mower, f"Mower_Cutting_Disc_{side}", bar.fuse(bl1).fuse(bl2), color=(0.75, 0.78, 0.82), printable=True)
+
+        # Anti-Scalp Front Gauge Wheel + Height Bracket
+        gauge_w = make_cyl_y(25.0, 22.0, cx=ox + 136.0, cy=oy + sgn * 190.0, cz=-58.0)
+        gauge_br = make_box_centered_xy(28.0, 12.0, 48.0, cx=ox + 126.0, cy=oy + sgn * 172.0, z0=-58.0)
+        add_part(doc, grp_mower, f"Mower_Gauge_Wheel_{side}", gauge_w.fuse(gauge_br), color=(0.15, 0.15, 0.16), printable=True)
 
 
 # ==============================================================================
 # MAIN ENTRYPOINT
 # ==============================================================================
 def main():
+    t0 = time.time()
+    OVERSIZE_PARTS.clear()
     doc = get_or_create_doc()
-    App.Console.PrintMessage("\n=== Building Tracked Robot P2S Assembly ===\n")
+    App.Console.PrintMessage("\n=== Building Industrial Tracked Robot P2S Assembly ===\n")
 
     grp_frame = doc.addObject("App::DocumentObjectGroup", "01_Frame_and_Hull")
     grp_drive = doc.addObject("App::DocumentObjectGroup", "02_Drivetrain_Motors")
@@ -453,7 +1115,11 @@ def main():
         Gui.SendMsgToActiveView("ViewFit")
         Gui.activeDocument().activeView().viewIsometric()
 
-    App.Console.PrintMessage("=== Done! All printable parts checked against 250 mm P2S safe limit. ===\n")
+    elapsed = time.time() - t0
+    if OVERSIZE_PARTS:
+        App.Console.PrintWarning(f"WARNING: {len(OVERSIZE_PARTS)} oversize parts: {OVERSIZE_PARTS}\n")
+    else:
+        App.Console.PrintMessage(f"=== Done in {elapsed:.2f}s! All printable parts <= 250 mm P2S safe limit. ===\n")
 
 
 if __name__ == "__main__":
